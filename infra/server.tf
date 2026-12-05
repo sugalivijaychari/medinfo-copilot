@@ -47,10 +47,16 @@ resource "aws_security_group" "api" {
   }
 }
 
-# Only while the server answers visitors itself (use_cloudfront = false): the two web ports,
-# open to everyone. Port 80 is needed to obtain the certificate and to redirect to HTTPS.
+locals {
+  # The server answers visitors itself when it is told to, or when CloudFront is off and
+  # nothing else would.
+  server_serves_site = var.server_serves_site == null ? !var.use_cloudfront : var.server_serves_site
+}
+
+# Only while the server answers visitors itself: the two web ports, open to everyone.
+# Port 80 is needed to obtain the certificate and to redirect to HTTPS.
 resource "aws_security_group" "web" {
-  count       = var.use_cloudfront ? 0 : 1
+  count       = local.server_serves_site ? 1 : 0
   name        = "${var.project}-web"
   description = "HTTP and HTTPS from anyone, while the server answers visitors without CloudFront."
   vpc_id      = data.aws_vpc.default.id
@@ -73,7 +79,7 @@ resource "aws_security_group" "web" {
 }
 
 locals {
-  # Without CloudFront the server fetches the built interface from the bucket itself.
+  # A server that answers visitors itself fetches the built interface from the bucket.
   read_the_interface = [
     {
       Sid      = "ListTheBuiltInterface"
@@ -139,7 +145,7 @@ resource "aws_iam_role_policy" "api" {
         Action   = "ses:SendEmail"
         Resource = "*"
       },
-    ], [for statement in local.read_the_interface : statement if !var.use_cloudfront])
+    ], [for statement in local.read_the_interface : statement if local.server_serves_site])
   })
 }
 
@@ -164,7 +170,7 @@ resource "aws_instance" "api" {
     owner_email             = var.owner_email
     email_from              = local.email_from
     public_url              = "https://${var.site_domain}"
-    serve_site              = !var.use_cloudfront
+    serve_site              = local.server_serves_site
     site_domain             = var.site_domain
     site_bucket             = aws_s3_bucket.site.bucket
   })
@@ -190,6 +196,12 @@ resource "aws_instance" "api" {
 
   lifecycle {
     ignore_changes = [ami] # a newer image must not replace the server and its data unasked
+
+    # Something has to answer visitors. This refuses a plan that would leave nothing doing so.
+    precondition {
+      condition     = var.use_cloudfront || local.server_serves_site
+      error_message = "With use_cloudfront = false, server_serves_site cannot also be false: nothing would answer visitors."
+    }
   }
 }
 
