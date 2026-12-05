@@ -15,6 +15,14 @@ export const STATUSES: { status: CaseRecord["status"]; label: string; chip: stri
   { status: "closed", label: "Closed", chip: "bg-slate-200 text-slate-700" },
 ];
 
+// The four things a report needs before it counts as a valid adverse event case, as routing.py checks them.
+export const CRITERIA: [string, string][] = [
+  ["patient", "Identifiable patient"],
+  ["reporter", "Identifiable reporter"],
+  ["suspect_product", "Suspect product"],
+  ["event", "Adverse event"],
+];
+
 export function statusNamed(status: CaseRecord["status"]) {
   return STATUSES.find((entry) => entry.status === status) ?? STATUSES[0];
 }

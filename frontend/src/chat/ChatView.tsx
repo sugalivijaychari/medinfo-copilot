@@ -1,12 +1,8 @@
 // The chat screen: audience switch, the conversation, and the question box.
 import { useEffect, useRef, useState } from "react";
 import type { Audience, ChatMessage, ViewerTarget } from "../types";
+import { AUDIENCES } from "./audiences";
 import { MessageView } from "./MessageView";
-
-const AUDIENCES: { id: Audience; label: string; note: string }[] = [
-  { id: "hcp", label: "Healthcare professional", note: "Clinical language, exact figures" },
-  { id: "patient", label: "Patient / caregiver", note: "Plain language, Medication Guide first" },
-];
 
 /** Example questions for the first loaded label, one per kind of routing. */
 function exampleQuestions(brand: string) {
