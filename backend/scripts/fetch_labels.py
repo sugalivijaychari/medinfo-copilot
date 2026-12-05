@@ -30,6 +30,7 @@ LABEL_ADDRESSES = {
     "hydrea": "https://packageinserts.bms.com/pi/pi_hydrea.pdf",
     "reblozyl": "https://packageinserts.bms.com/pi/pi_reblozyl.pdf",
     "sprycel": "https://packageinserts.bms.com/pi/pi_sprycel.pdf",
+    "droxia": "https://packageinserts.bms.com/pi/pi_droxia.pdf",
 }
 # Inside the data folder, wherever that is: backend/data on a laptop, the mounted disk on
 # the server, where the code's own folder is read-only.
