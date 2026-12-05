@@ -30,7 +30,7 @@ Prerequisites: Python 3.12, Node 20+.
 ```sh
 ./setup.sh                  # once: Python environment, packages, backend/.env
                             # then put your Anthropic API key in backend/.env
-./run.sh fetch_labels       # download six public labels (about 12 MB) and index them
+./run.sh fetch_labels       # download ten public labels (about 14 MB) and index them
 ./start.sh                  # the API and the interface; Ctrl+C stops both
 ```
 

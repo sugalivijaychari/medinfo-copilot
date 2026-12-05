@@ -1,6 +1,6 @@
 """Download public US prescribing information PDFs and add them to the library.
 
-    python scripts/fetch_labels.py                  # all six below
+    python scripts/fetch_labels.py                  # every label below
     python scripts/fetch_labels.py eliquis camzyos  # some of them
     python scripts/fetch_labels.py --no-ingest      # download only
 
@@ -26,6 +26,10 @@ LABEL_ADDRESSES = {
     "cobenfy": "https://packageinserts.bms.com/pi/pi_cobenfy.pdf",
     "sotyktu": "https://packageinserts.bms.com/pi/pi_sotyktu.pdf",
     "zeposia": "https://packageinserts.bms.com/pi/pi_zeposia.pdf",
+    "baraclude": "https://packageinserts.bms.com/pi/pi_baraclude.pdf",
+    "hydrea": "https://packageinserts.bms.com/pi/pi_hydrea.pdf",
+    "reblozyl": "https://packageinserts.bms.com/pi/pi_reblozyl.pdf",
+    "sprycel": "https://packageinserts.bms.com/pi/pi_sprycel.pdf",
 }
 # Inside the data folder, wherever that is: backend/data on a laptop, the mounted disk on
 # the server, where the code's own folder is read-only.
