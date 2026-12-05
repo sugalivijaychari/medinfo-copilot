@@ -1,0 +1,175 @@
+# Deploying to AWS
+
+This puts MedInfo Copilot at an address such as `https://medinfo.example.com`. Everything
+AWS needs is described in `infra/` (Terraform), so one command creates it and one removes it.
+
+## What gets built
+
+```
+visitor ──HTTPS──► CloudFront ──┬── everything else ──► S3 bucket (the built interface)
+                                └── /api/* ───────────► EC2 server (the API in Docker)
+                                                           ├── reads its secrets from Parameter Store
+                                                           ├── sends email through SES
+                                                           └── calls the Anthropic API
+```
+
+| AWS service | What it does here |
+|---|---|
+| **CloudFront** | The one public address. Serves the interface, forwards `/api/*` to the server, provides HTTPS. |
+| **S3** | Holds the interface's built files. Private: only CloudFront can read it. |
+| **EC2** | One small server (`t3.small`) running the API container. Its disk holds the database and labels. |
+| **ECR** | Stores the API's Docker image. |
+| **ACM** | The free HTTPS certificate for the address. |
+| **SES** | Sends the verification codes and the approval emails. |
+| **SSM Parameter Store** | Keeps the Anthropic key and the signing secret, encrypted. |
+| **SSM Session Manager** | How commands reach the server. There is no SSH key and no open SSH port. |
+| **IAM** | The server's role: pull its image, read its two secrets, send mail. Nothing else. |
+
+Cost while it runs: roughly $15 to $20 a month, almost all of it the server. `terraform destroy`
+stops every charge.
+
+## Before you start
+
+1. **An AWS account**, and inside it an IAM user for yourself with the `AdministratorAccess`
+   policy and an access key. Do not use the root account's keys.
+2. **Tools** (each command works in Git Bash):
+
+   ```sh
+   winget install -e --id Amazon.AWSCLI
+   winget install -e --id Hashicorp.Terraform
+   ```
+
+   Docker Desktop must be running. Open a new Git Bash window afterwards and check:
+
+   ```sh
+   aws --version && terraform version && docker info --format '{{.ServerVersion}}'
+   ```
+
+3. **Sign the AWS CLI in.** It asks for the access key, the secret key and a region; give
+   `us-east-1`.
+
+   ```sh
+   aws configure
+   aws sts get-caller-identity     # prints your account number when it worked
+   ```
+
+4. **A spending alarm.** In the AWS console open Billing → Budgets → Create budget → "Monthly
+   cost budget", for example $25 with an email alert. Do this before creating anything.
+
+## Step 1: store the Anthropic key
+
+The key goes straight into Parameter Store, encrypted. It never enters Terraform or git.
+Type the command with a leading space so the shell does not keep it in its history.
+
+```sh
+ aws ssm put-parameter --region us-east-1 --name /medinfo/anthropic-api-key \
+   --type SecureString --value "sk-ant-..."
+```
+
+## Step 2: say what to build
+
+```sh
+cd infra
+cp terraform.tfvars.example terraform.tfvars
+```
+
+Edit `terraform.tfvars`: set `site_domain` (for example `medinfo.vijay.one`) and
+`owner_email`. If the domain's DNS is hosted in Route 53, also set `route53_zone_id` and
+skip the two "add DNS records" steps below, because Terraform then creates the records itself.
+
+```sh
+terraform init
+```
+
+## Step 3: create the certificate and the email identity, then add their DNS records
+
+AWS must see four DNS records before it will issue the certificate and send mail. Create
+just those two things first:
+
+```sh
+terraform apply -target=aws_acm_certificate.site -target=aws_sesv2_email_identity.site
+terraform output dns_records_before_the_site_exists
+```
+
+At the company that hosts the domain's DNS, add each record exactly as printed: four `CNAME`
+records. Many DNS panels add the domain to the name for you; if so, enter the name without
+the trailing `.vijay.one`. Only the `medinfo` subdomain is touched, so other subdomains
+(a portfolio, for example) are unaffected.
+
+AWS also emails `owner_email` a link titled "Email Address Verification Request" in step 4.
+Click it.
+
+## Step 4: create everything else
+
+```sh
+terraform apply
+```
+
+It waits at `aws_acm_certificate_validation` until the DNS record from step 3 is visible,
+usually a few minutes. The whole run takes about ten minutes, most of it CloudFront.
+
+```sh
+terraform output dns_record_for_the_site
+```
+
+Add that last `CNAME` at the DNS host: it points the address at CloudFront.
+
+## Step 5: release the code
+
+From the repository root:
+
+```sh
+./deploy.sh            # builds the API image and the interface and puts both on AWS
+./deploy.sh labels     # downloads the six public labels on the server and indexes them
+./deploy.sh logs       # the API's last lines, to see it start
+```
+
+Open the address. The landing page should appear.
+
+## Step 6: let SES email people other than you
+
+A new AWS account's SES is in a "sandbox": it only sends to addresses you verified. So at
+this point the owner sign-in works (codes go to `owner_email`), but a visitor's code would
+not be delivered.
+
+In the console open **Amazon SES → Account dashboard → Request production access**. Choose
+"Transactional", give the site address, and describe the use plainly: one-time verification
+codes and access notifications for a demo, a few dozen emails a day, only to people who typed
+their own address. Approval usually takes about a day.
+
+Until it is granted, verify a specific visitor's address by hand so they can receive mail:
+
+```sh
+aws sesv2 create-email-identity --region us-east-1 --email-identity someone@example.com
+```
+
+They get an AWS email with a link to click first.
+
+## Day to day
+
+| To do this | Run |
+|---|---|
+| Release a code change | `./deploy.sh` (or `./deploy.sh api` / `./deploy.sh site`) |
+| See what the API is doing | `./deploy.sh logs` |
+| Refresh the labels | `./deploy.sh labels` |
+| Open a shell on the server | `aws ssm start-session --target "$(terraform -chdir=infra output -raw instance_id)"` |
+| Stop paying | `terraform -chdir=infra destroy` |
+
+Signing in as the owner: use the access form with `owner_email`. The code arrives by email
+and you are let in at once, with no question limit and with the right to remove labels.
+
+## If something is wrong
+
+| What you see | Likely cause |
+|---|---|
+| `terraform apply` waits a long time at certificate validation | The certificate's `CNAME` is missing or has the domain twice in its name. |
+| The page loads but the form says the service is not reachable | The API is not up yet. `./deploy.sh logs` shows why. The first start pulls the image and takes a minute. |
+| "Email address is not verified" in the logs | SES is still in the sandbox and the recipient is not verified (step 6). |
+| An approved visitor is asked to sign in again | They opened the site in a different browser than the one they asked from. The access lives in a cookie. |
+| An answer stops mid-way | CloudFront closes a connection that is silent for 60 seconds. Ask again; if it repeats, lower `MEDINFO_ANSWER_EFFORT`. |
+
+## What I would add for real use
+
+A load balancer and a second server in another zone, a managed database instead of a file on
+one disk, automatic backups, a web application firewall in front of the form, and a
+deployment pipeline that runs from GitHub instead of a laptop.

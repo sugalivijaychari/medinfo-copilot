@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# Put the current code on AWS. Needs the AWS CLI, Docker and the infrastructure from infra/.
+#   ./deploy.sh            build and release both the API and the interface
+#   ./deploy.sh api        only the API container
+#   ./deploy.sh site       only the interface
+#   ./deploy.sh labels     download the public labels on the server and index them
+#   ./deploy.sh logs       the last lines the API wrote on the server
+set -euo pipefail
+cd "$(dirname "$0")"
+
+output() { terraform -chdir=infra output -raw "$1"; }
+region=$(output region)
+instance=$(output instance_id)
+
+# Run a command on the server through Systems Manager (no SSH key, no open port) and print
+# what it wrote.
+on_server() {
+  local id
+  id=$(aws ssm send-command --region "$region" --instance-ids "$instance" \
+    --document-name AWS-RunShellScript --parameters "commands=[\"$1\"]" \
+    --query Command.CommandId --output text)
+  aws ssm wait command-executed --region "$region" --command-id "$id" --instance-id "$instance" || true
+  aws ssm get-command-invocation --region "$region" --command-id "$id" --instance-id "$instance" \
+    --query '[Status, StandardOutputContent, StandardErrorContent]' --output text
+}
+
+release_api() {
+  local repository
+  repository=$(output image_repository)
+  echo "Building the API image"
+  docker build --platform linux/amd64 --tag "$repository:latest" backend
+  aws ecr get-login-password --region "$region" \
+    | docker login --username AWS --password-stdin "${repository%%/*}"
+  docker push "$repository:latest"
+  echo "Restarting the API on the server"
+  on_server "systemctl restart medinfo"
+}
+
+release_site() {
+  local bucket
+  bucket=$(output site_bucket)
+  echo "Building the interface"
+  (cd frontend && npm ci --no-audit --no-fund && npm run build)
+  # Files with a fingerprint in their name never change, so browsers may keep them for a year.
+  aws s3 sync frontend/dist "s3://$bucket" --delete --exclude index.html \
+    --cache-control "public,max-age=31536000,immutable"
+  # index.html names those files, so it must always be fetched fresh.
+  aws s3 cp frontend/dist/index.html "s3://$bucket/index.html" --cache-control "no-cache"
+  aws cloudfront create-invalidation --distribution-id "$(output distribution_id)" \
+    --paths "/index.html" "/" --query Invalidation.Status --output text
+}
+
+case "${1:-all}" in
+  all) release_api; release_site ;;
+  api) release_api ;;
+  site) release_site ;;
+  labels)
+    # The running API keeps its search index in memory, so it is restarted to read the new labels.
+    on_server "docker exec medinfo python scripts/fetch_labels.py && systemctl restart medinfo" ;;
+  logs) on_server "docker logs --tail 60 medinfo 2>&1" ;;
+  *) sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+esac
+echo "Done: $(output site_url)"

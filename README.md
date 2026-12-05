@@ -15,6 +15,11 @@ handle differently:
 Every turn is written to an audit trail (question, routing decision, retrieved passages,
 answer, cited text).
 
+The product sits behind a landing page. A visitor gives their name, email and company, proves
+the email with a code, and waits; the owner gets an email with Approve and Decline links.
+Approval opens access for 24 hours and 30 questions, and each visitor sees only their own
+chats, cases and audit entries.
+
 > Demonstration project. Not affiliated with or endorsed by any manufacturer. Not medical advice.
 > Use public labels and synthetic patient details only.
 
@@ -34,6 +39,18 @@ Labels can also be added with **+ Upload PDF** in the sidebar.
 
 The assistant needs the API key. Without it, or when the model declines or fails, the chat
 shows an error that says why. Nothing stands in for a real answer.
+
+## Access on your own machine
+
+`./setup.sh` creates `backend/.env` from the example. Set `MEDINFO_OWNER_EMAIL` and
+`MEDINFO_SECRET_KEY` in it. With `MEDINFO_EMAIL_DELIVERY=log`, emails are not sent: each one
+(the code, the approval links) appears in the API's output, which is how to sign in locally.
+Asking for access with the owner's address lets you in as soon as the code is entered.
+
+## Deploying
+
+`docs/aws-deployment.md` walks through putting it on AWS with Terraform: CloudFront and S3 for
+the interface, one EC2 server for the API, SES for email. `./deploy.sh` releases a change.
 
 ## How it works
 
@@ -104,13 +121,15 @@ backend/app/retrieval/   BM25 + embeddings + rank fusion
 backend/app/assistant/   prompts, intake triage, cited answer (Claude)
 backend/app/routing.py   which cases a triage result opens
 backend/app/pipeline.py  one chat turn, streamed
-backend/app/store/       SQLite: labels, cases, audit trail
+backend/app/store/       SQLite: labels, cases, audit trail, access requests
+backend/app/access/      the access flow: codes, signed links, emails, sessions
 backend/app/api/         HTTP routes
 backend/scripts/         fetch_labels, eval, reset_demo
 setup.sh start.sh run.sh install, start both halves, run a backend command
 backend/eval/            golden.json (questions)
 backend/tests/           tests; a fictional label and a scripted stand-in for Claude
-frontend/src/            chat, cases, audit, library
+frontend/src/            access (landing page), chat, cases, audit, library
+infra/                   Terraform for AWS; docs/aws-deployment.md is the walkthrough
 ```
 
 `CONTRIBUTING.md` holds the code standards and how a change reaches `main`.

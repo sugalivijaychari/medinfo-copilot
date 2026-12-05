@@ -36,3 +36,10 @@ backend/eval/report.json
 
 # Local assistant settings
 .claude/settings.local.json
+
+# Terraform: state and variables hold account details and a generated secret
+infra/.terraform/
+infra/*.tfstate
+infra/*.tfstate.*
+infra/terraform.tfvars
+infra/tfplan

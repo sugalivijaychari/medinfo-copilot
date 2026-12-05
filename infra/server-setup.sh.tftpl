@@ -1,0 +1,62 @@
+#!/bin/bash
+# Runs once, the first time the server boots: installs Docker and a service that keeps the
+# API container running. Terraform fills in the values in $${...}.
+set -euo pipefail
+
+dnf install -y docker
+systemctl enable --now docker
+mkdir -p /opt/medinfo/data
+chown 1000:1000 /opt/medinfo/data # the user the container runs as
+
+cat > /opt/medinfo/start.sh <<'SCRIPT'
+#!/bin/bash
+# Pull the newest image, read the secrets, and run the API in the foreground.
+set -euo pipefail
+
+parameter() {
+  aws ssm get-parameter --region "${region}" --with-decryption --name "$1" \
+    --query Parameter.Value --output text
+}
+
+aws ecr get-login-password --region "${region}" \
+  | docker login --username AWS --password-stdin "${registry}"
+docker pull "${image}"
+docker rm --force medinfo 2>/dev/null || true
+
+# The settings go in a file on a memory-only disk that only root can read, so the secrets
+# are never written to the real disk or shown in the process list.
+settings=/run/medinfo.env
+umask 077
+cat > "$settings" <<SETTINGS
+ANTHROPIC_API_KEY=$(parameter "${anthropic_key_parameter}")
+MEDINFO_SECRET_KEY=$(parameter "${secret_key_parameter}")
+MEDINFO_OWNER_EMAIL=${owner_email}
+MEDINFO_EMAIL_DELIVERY=ses
+MEDINFO_EMAIL_FROM=${email_from}
+MEDINFO_PUBLIC_URL=${public_url}
+AWS_REGION=${region}
+SETTINGS
+
+exec docker run --name medinfo --rm --publish 8000:8000 \
+  --volume /opt/medinfo/data:/data --env-file "$settings" "${image}"
+SCRIPT
+chmod 700 /opt/medinfo/start.sh
+
+cat > /etc/systemd/system/medinfo.service <<'UNIT'
+[Unit]
+Description=MedInfo Copilot API
+After=docker.service network-online.target
+Requires=docker.service
+
+[Service]
+ExecStart=/opt/medinfo/start.sh
+ExecStop=/usr/bin/docker stop medinfo
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+
+systemctl daemon-reload
+systemctl enable --now medinfo
