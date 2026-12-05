@@ -1,40 +1,76 @@
-// Slide 14: what actually went wrong while building and deploying, and what changed.
-import { Slide } from "../parts";
+// Slide 14: what actually went wrong while building and deploying, each as a chain from
+// what broke, to why, to what changed.
+import { Canvas, Node, Tag, Wire, Wires } from "../diagram";
+import { Slide } from "../Slide";
 
+const ROW_HEIGHT = 86;
+const ROW_STEP = 100;
+const FIRST_ROW_TOP = 34;
 const LESSONS = [
-  [
-    "The 2 GB server was killed for memory while indexing",
-    "Embedding a whole label in one batch needed about 1.3 GB. Now 8 passages go through the model at a time. The crash was reproduced locally under a 1 GB limit before the fix was released.",
-  ],
-  [
-    "A new AWS account is refused a CDN",
-    "CloudFront needs manual verification that takes days. Added a mode where the server answers directly with its own certificate, switchable back with one setting.",
-  ],
-  [
-    "Sending email failed and the sign-in crashed",
-    "A new account may only email verified addresses. A failed send is now a clear message, uses up no attempt, and never leaves a visitor waiting for an owner who was not told.",
-  ],
-  [
-    "The shell rewrote arguments on Windows",
-    "Git Bash turns an argument starting with “/” into a Windows path, which would have stored a secret under the wrong name. The scripts switch that off.",
-  ],
+  {
+    broke: "Indexing was killed on the 2 GB server",
+    why: "Embedding a whole label in one batch needed about 1.3 GB.",
+    changed: "Embed 8 passages at a time",
+  },
+  {
+    broke: "AWS refused to create the CDN",
+    why: "A new account waits days for manual verification.",
+    changed: "Serve from the server first, add the CDN beside it later",
+  },
+  {
+    broke: "Sign-in crashed when an email failed",
+    why: "A new account may only email addresses it has verified.",
+    changed: "A failed send is a clear message and uses up no attempt",
+  },
+  {
+    broke: "A release left a blank page",
+    why: "The copy step skipped a changed file of the same size.",
+    changed: "Every release ends by comparing the live page with the build",
+  },
 ];
 
 export function LessonsSlide() {
   return (
     <Slide
       section="What went wrong"
-      title="Four things that broke, and what changed"
-      lead="None of these showed up on a laptop. Each appeared only on the real server or the real account."
+      title="Four failures appeared only on the real server"
+      legend={["code"]}
+      caption="None of these showed up on a laptop. Each appeared only on the real server or the real account."
     >
-      <div className="space-y-3">
-        {LESSONS.map(([problem, change]) => (
-          <div key={problem} className="grid grid-cols-[360px_1fr] items-center gap-5 rounded-2xl border border-line bg-white px-6 py-4">
-            <div className="text-[20px] font-semibold leading-snug text-ink">{problem}</div>
-            <div className="text-[17.5px] leading-snug text-slate-600">{change}</div>
-          </div>
-        ))}
-      </div>
+      <Canvas height={424}>
+        <Wires>
+          {LESSONS.map((lesson, row) => {
+            const middle = FIRST_ROW_TOP + row * ROW_STEP + ROW_HEIGHT / 2;
+            return (
+              <g key={lesson.broke}>
+                <Wire points={[[330, middle], [400, middle]]} />
+                <Wire points={[[750, middle], [820, middle]]} />
+              </g>
+            );
+          })}
+        </Wires>
+        <Tag at={[165, 10]} strong>
+          What broke
+        </Tag>
+        <Tag at={[575, 10]} strong>
+          Why
+        </Tag>
+        <Tag at={[986, 10]} strong>
+          What changed
+        </Tag>
+        {LESSONS.map((lesson, row) => {
+          const top = FIRST_ROW_TOP + row * ROW_STEP;
+          return (
+            <div key={lesson.broke}>
+              <Node at={[0, top]} size={[330, ROW_HEIGHT]} icon="cross" title={lesson.broke} />
+              <Node at={[400, top]} size={[350, ROW_HEIGHT]}>
+                <div className="text-[16px] leading-snug text-slate-700">{lesson.why}</div>
+              </Node>
+              <Node at={[820, top]} size={[332, ROW_HEIGHT]} tone="code" icon="check" title={lesson.changed} />
+            </div>
+          );
+        })}
+      </Canvas>
     </Slide>
   );
 }

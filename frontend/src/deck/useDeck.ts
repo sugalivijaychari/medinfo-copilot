@@ -1,5 +1,6 @@
-// Which slide is showing, moved by the keyboard and remembered in the address, and how
-// much the fixed-size stage must shrink or grow to fit the space it has.
+// Which slide is showing, moved by the keyboard and remembered in the address, whether the
+// speaker notes are open, and how much the fixed-size stage must shrink or grow to fit the
+// space it has.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DECK_ROUTE } from "../route";
 
@@ -21,7 +22,9 @@ export function toggleFullScreen() {
 export function useDeck(count: number) {
   const [index, setIndex] = useState(() => slideInAddress(count));
   const [scale, setScale] = useState(1);
+  const [notesShown, setNotesShown] = useState(false);
   const frame = useRef<HTMLDivElement>(null);
+  const toggleNotes = useCallback(() => setNotesShown((shown) => !shown), []);
 
   const go = useCallback(
     (target: number) => setIndex(Math.min(count - 1, Math.max(0, target))),
@@ -48,6 +51,7 @@ export function useDeck(count: number) {
       else if (event.key === "Home") setIndex(0);
       else if (event.key === "End") setIndex(count - 1);
       else if (event.key.toLowerCase() === "f") toggleFullScreen();
+      else if (event.key.toLowerCase() === "n") setNotesShown((shown) => !shown);
       else return;
       event.preventDefault();
     };
@@ -66,5 +70,5 @@ export function useDeck(count: number) {
     return () => observer.disconnect();
   }, []);
 
-  return { index, go, scale, frame };
+  return { index, go, scale, frame, notesShown, toggleNotes };
 }

@@ -1,55 +1,56 @@
-// Slide 15: what the demo does not do, and how to try it.
+// Slide 15: how to try it, and what the demo does not do.
 import { HOME_ROUTE } from "../../route";
-import { Logo } from "../parts";
-
-const LIMITS = [
-  "Tables are read as running text, so an answer that depends on one table cell is the weakest kind.",
-  "The evaluation set is 18 questions. A real one needs hundreds, reviewed by clinicians.",
-  "One server and a file database: no failover and no backups.",
-  "“Submit to Drug Safety” is simulated. Real use needs a connection to a safety database, sign-on, and formal validation.",
-];
+import { QUALITY } from "../facts";
+import { Logo } from "../Logo";
 
 const TO_TRY = [
-  "Request access on the home page. Approval is by hand.",
-  "Ask a dosing question, then click a numbered chip.",
-  "Ask about a use the drug is not approved for.",
-  "Describe a side effect, then open the Safety queue.",
-  "Open “Show how this answer was produced”.",
+  ["Request access", "on the home page; approval is by hand"],
+  ["Ask a dosing question", "then click a numbered chip"],
+  ["Ask about an unapproved use", "and see what it declines to discuss"],
+  ["Describe a side effect", "then open the Safety queue"],
+];
+
+const LIMITS = [
+  ["Tables", "are read as running text, so an answer that depends on one table cell is the weakest kind."],
+  ["Evaluation", `is ${QUALITY.goldenQuestions} questions. Real use needs hundreds, reviewed by clinicians.`],
+  ["Availability", "is one server and one database file: no failover and no backups."],
+  ["Drug Safety", "submission is simulated. Real use needs a safety database, sign-on and formal validation."],
 ];
 
 const REPOSITORY = "github.com/sugalivijaychari/medinfo-copilot";
+const HEADING = "text-[14px] font-semibold uppercase tracking-[0.16em] text-teal-300";
 
 export function ClosingSlide() {
   return (
-    <section className="flex h-full w-full flex-col bg-ink px-16 pb-10 pt-12 text-white">
-      <div className="text-[14px] font-semibold uppercase tracking-[0.16em] text-teal-300">Limits and next steps</div>
-      <h2 className="mt-2 text-[42px] font-semibold leading-[1.12] tracking-tight">What it does not do yet, and how to try it</h2>
-      <div className="mt-8 grid flex-1 grid-cols-2 gap-10">
-        <div>
-          <h3 className="text-[20px] font-semibold text-teal-300">Honest limits</h3>
-          <ul className="mt-3 space-y-3">
-            {LIMITS.map((limit) => (
-              <li key={limit} className="flex gap-3 text-[17px] leading-snug text-slate-200">
-                <span className="mt-[0.55em] h-1.5 w-1.5 shrink-0 rounded-full bg-teal-300" />
-                {limit}
-              </li>
-            ))}
-          </ul>
-        </div>
-        <div>
-          <h3 className="text-[20px] font-semibold text-teal-300">Try it</h3>
-          <ol className="mt-3 space-y-3">
-            {TO_TRY.map((step, index) => (
-              <li key={step} className="flex gap-3 text-[17px] leading-snug text-slate-200">
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/10 text-[13px] font-semibold">
-                  {index + 1}
-                </span>
-                {step}
-              </li>
-            ))}
-          </ol>
+    <section className="flex h-full w-full flex-col bg-ink px-16 pb-9 pt-10 text-white">
+      <div className={HEADING}>Limits and next steps</div>
+      <h2 className="mt-1.5 text-[38px] font-semibold leading-[1.15] tracking-tight">How to try it, and what it does not do yet</h2>
+
+      <div className="mt-10">
+        <div className={HEADING}>Try it in four steps</div>
+        <div className="relative mt-5 grid grid-cols-4 gap-6">
+          <div className="absolute left-6 right-[25%] top-6 h-0.5 bg-white/20" />
+          {TO_TRY.map(([step, detail], index) => (
+            <div key={step} className="relative">
+              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-teal-300 text-[21px] font-bold text-ink">{index + 1}</div>
+              <div className="mt-4 text-[23px] font-semibold leading-snug">{step}</div>
+              <div className="mt-1.5 text-[18px] leading-snug text-slate-300">{detail}</div>
+            </div>
+          ))}
         </div>
       </div>
+
+      <div className="mt-12 flex-1">
+        <div className={HEADING}>Honest limits</div>
+        <div className="mt-5 grid grid-cols-4 gap-6">
+          {LIMITS.map(([subject, limit]) => (
+            <div key={subject} className="rounded-xl border border-white/15 bg-white/[0.05] px-5 py-4 text-[17.5px] leading-snug text-slate-300">
+              <b className="text-white">{subject}</b> {limit}
+            </div>
+          ))}
+        </div>
+      </div>
+
       <div className="flex items-center justify-between border-t border-white/15 pt-5">
         <div className="flex items-center gap-3">
           <Logo size={32} />

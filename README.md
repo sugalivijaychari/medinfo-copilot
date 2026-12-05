@@ -44,8 +44,14 @@ shows an error that says why. Nothing stands in for a real answer.
 
 The site carries its own 15-slide walkthrough of the product and how it is built, at
 `#/deck` (the **Presentation** link in the page header). It needs no access and calls no
-API. Arrow keys or a click move through it, `F` goes full screen, and `#/deck/7` opens on
-slide 7. The slides live in `frontend/src/deck/slides/`, one file each.
+API. Each slide makes one point: the title states it and a diagram shows it. What the
+presenter says beyond that is in the speaker notes, which `N` opens under the slide.
+Arrow keys or a click move through it, `F` goes full screen, and `#/deck/7` opens on
+slide 7.
+
+The slides live in `frontend/src/deck/slides/`, one file each. The notes are in
+`frontend/src/deck/notes.ts`, the boxes and arrows the diagrams are drawn from in
+`frontend/src/deck/diagram/`, and the figures the slides quote in `frontend/src/deck/facts.ts`.
 
 ## Access on your own machine
 

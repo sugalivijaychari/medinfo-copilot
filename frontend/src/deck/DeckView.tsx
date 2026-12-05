@@ -1,5 +1,6 @@
-// The presentation: one slide at a time on a stage scaled to the screen, with a thin bar
-// of controls underneath. It needs no access and calls no API.
+// The presentation: one slide at a time on a stage scaled to the screen, the speaker notes
+// under it when they are switched on, and a thin bar of controls at the bottom. It needs
+// no access and calls no API.
 import { HOME_ROUTE } from "../route";
 import { SLIDES } from "./slides";
 import { STAGE, toggleFullScreen, useDeck } from "./useDeck";
@@ -9,8 +10,8 @@ const CONTROL =
   "disabled:cursor-default disabled:opacity-30 disabled:hover:bg-transparent";
 
 export function DeckView() {
-  const { index, go, scale, frame } = useDeck(SLIDES.length);
-  const Current = SLIDES[index];
+  const { index, go, scale, frame, notesShown, toggleNotes } = useDeck(SLIDES.length);
+  const { View, notes } = SLIDES[index];
   const isLast = index === SLIDES.length - 1;
 
   return (
@@ -22,10 +23,25 @@ export function DeckView() {
             className={`overflow-hidden shadow-2xl ${isLast ? "" : "cursor-pointer"}`}
             style={{ ...STAGE, transform: `scale(${scale})`, transformOrigin: "top left" }}
           >
-            <Current />
+            <View />
           </div>
         </div>
       </div>
+
+      {notesShown && (
+        <aside className="scroll-slim max-h-[30vh] shrink-0 overflow-y-auto border-t border-white/10 bg-ink px-6 py-4">
+          <div className="mx-auto max-w-4xl">
+            <div className="text-[12px] font-semibold uppercase tracking-[0.14em] text-teal-300">
+              Speaker notes · slide {index + 1}
+            </div>
+            <div className="mt-2 space-y-2 text-[15px] leading-relaxed text-slate-200">
+              {notes.map((paragraph) => (
+                <p key={paragraph}>{paragraph}</p>
+              ))}
+            </div>
+          </div>
+        </aside>
+      )}
 
       <div className="h-0.5 bg-white/10">
         <div className="h-full bg-accent transition-all" style={{ width: `${((index + 1) / SLIDES.length) * 100}%` }} />
@@ -34,7 +50,7 @@ export function DeckView() {
         <a href={HOME_ROUTE} className={CONTROL}>
           ← Back to the site
         </a>
-        <span className="ml-auto hidden text-slate-500 sm:inline">Arrow keys or click to move · F for full screen</span>
+        <span className="ml-auto hidden text-slate-500 md:inline">Arrow keys or click to move · N for notes · F for full screen</span>
         <button className={`${CONTROL} ml-3`} disabled={index === 0} onClick={() => go(index - 1)} aria-label="Previous slide">
           ‹
         </button>
@@ -43,6 +59,9 @@ export function DeckView() {
         </span>
         <button className={CONTROL} disabled={isLast} onClick={() => go(index + 1)} aria-label="Next slide">
           ›
+        </button>
+        <button className={`${CONTROL} ${notesShown ? "bg-white/10 text-white" : ""}`} onClick={toggleNotes} aria-pressed={notesShown}>
+          Notes
         </button>
         <button className={CONTROL} onClick={toggleFullScreen}>
           Full screen

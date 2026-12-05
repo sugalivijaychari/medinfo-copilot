@@ -24,7 +24,7 @@ One logical change per commit, with a message that says what changed and why.
 | `backend/eval/golden.json` | Evaluation questions. Every expected fact is copied from a label. |
 | `backend/tests/` | Tests, and the only place a stand-in for Claude may live. |
 | `frontend/src/<feature>/` | One folder per screen: `access`, `chat`, `cases`, `audit`, `library`. |
-| `frontend/src/deck/` | The public presentation: one file per slide in `slides/`. A drug fact on a slide is quoted from the label, with its section and page. |
+| `frontend/src/deck/` | The public presentation: one file per slide in `slides/`. A slide's title states one point and a diagram shows it (the parts are in `diagram/`); what is said aloud goes in `notes.ts`, and a figure a slide quotes in `facts.ts`. A drug fact on a slide is quoted from the label, with its section and page. |
 | `infra/` | Terraform: one file per concern (`server.tf`, `cdn.tf`, `email.tf`, ...), each resource with a comment that says why it exists. |
 
 Code never contains a medical fact. Facts live in the labels, and for the evaluation in

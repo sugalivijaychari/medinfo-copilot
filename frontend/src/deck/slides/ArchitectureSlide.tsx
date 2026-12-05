@@ -1,33 +1,40 @@
 // Slide 5: the parts of the system and how a request moves between them.
+import { Canvas, Node, Tag, Wire, Wires, Zone } from "../diagram";
 import { LIBRARY } from "../facts";
-import { Box, Points, Slide } from "../parts";
+import { Slide } from "../Slide";
 
 export function ArchitectureSlide() {
   return (
-    <Slide section="System overview" title="The parts, and how a request moves through them">
-      <div className="grid grid-cols-[1.25fr_1fr] gap-8">
-        <div className="space-y-3.5">
-          <Box name="Browser: React + TypeScript single-page app" detail="Chat, label viewer (PDF.js), case queue, audit trail" />
-          <div className="pl-6 text-[16px] text-slate-500">↓ POST /api/chat · ↑ server-sent events, one per pipeline step and per text fragment</div>
-          <Box name="API: Python, FastAPI, one process" detail="Access checks, the five-step pipeline, label ingestion" tone="accent" />
-          <div className="grid grid-cols-3 gap-3 pt-1">
-            <Box name="SQLite" detail="Labels, passages, embeddings, cases, audit, access requests" />
-            <Box name="Search index" detail="In memory: BM25 and a matrix of 384-number vectors" />
-            <Box name="Claude API" detail="Two calls per question, over HTTPS" tone="outside" />
-          </div>
-        </div>
-        <div>
-          <Points
-            size={20}
-            items={[
-              <>The pattern is <b>retrieval-augmented generation</b>: search your own documents first, then let the model write only from what was found.</>,
-              <>One process and one file database are deliberate. {LIBRARY.passages} passages fit in memory, and every moving part removed is one less thing to explain or break.</>,
-              <>The embedding model runs locally on the CPU, so search needs no external service.</>,
-              <>Server-sent events let the page show each step as it happens and the answer word by word.</>,
-            ]}
-          />
-        </div>
-      </div>
+    <Slide
+      section="System overview"
+      title="One API process sits between the browser and the model"
+      legend={["code", "model", "store", "outside"]}
+      caption="Retrieval-augmented generation: search our own documents first, then let the model write only from what was found."
+    >
+      <Canvas height={440}>
+        <Zone at={[330, 0]} size={[480, 440]} label="One Python process · FastAPI" />
+        <Wires>
+          <Wire points={[[200, 170], [265, 170], [265, 77], [356, 77]]} />
+          <Wire points={[[570, 110], [570, 146]]} />
+          <Wire points={[[356, 215], [200, 215]]} />
+          <Wire points={[[784, 180], [910, 180]]} />
+          <Wire points={[[910, 218], [784, 218]]} />
+          <Wire points={[[458, 250], [458, 290]]} />
+          <Wire points={[[682, 250], [682, 290]]} />
+        </Wires>
+        <Node at={[0, 120]} size={[200, 170]} tone="outside" icon="browser" title="Browser" sub="React + TypeScript: chat, PDF viewer, case queue, audit trail" />
+        <Tag at={[265, 118]}>POST /api/chat</Tag>
+        <Tag at={[272, 234]}>live events (SSE)</Tag>
+
+        <Node at={[356, 44]} size={[428, 66]} tone="code" icon="lock" title="Access check" sub="session cookie and question limit, on every route" />
+        <Node at={[356, 146]} size={[428, 104]} tone="code" icon="code" title="The five-step pipeline" sub="screen → route → retrieve → answer → record" />
+        <Node at={[356, 290]} size={[204, 124]} tone="store" icon="search" title="Search index" sub={`in memory: keyword index and ${LIBRARY.passages} vectors`} />
+        <Node at={[580, 290]} size={[204, 124]} tone="store" icon="database" title="SQLite file" sub="labels, passages, cases, audit trail, access" />
+
+        <Tag at={[858, 163]}>prompts</Tag>
+        <Tag at={[858, 236]}>cited text</Tag>
+        <Node at={[910, 146]} size={[242, 104]} tone="model" icon="model" title="Claude API" sub="two calls per question, over HTTPS" />
+      </Canvas>
     </Slide>
   );
 }
