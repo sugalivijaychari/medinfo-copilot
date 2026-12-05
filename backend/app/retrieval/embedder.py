@@ -6,6 +6,9 @@ import numpy as np
 from .. import config
 
 SMALLEST_NORM = 1e-9  # guards the division for an all-zero vector
+# How many passages go through the model at once. Memory grows with this number: a whole
+# label in one batch needed about 1.3 GB, more than a small server has to spare.
+PASSAGES_PER_BATCH = 8
 
 
 class Embedder:
@@ -34,7 +37,7 @@ class Embedder:
 
     def embed_passages(self, texts: list[str]) -> np.ndarray:
         """One unit-length vector per text, shaped (len(texts), dimensions)."""
-        vectors = list(self._loaded_model().passage_embed(texts))
+        vectors = list(self._loaded_model().passage_embed(texts, batch_size=PASSAGES_PER_BATCH))
         return self._unit_length(np.array(vectors, dtype=np.float32))
 
     def embed_query(self, text: str) -> np.ndarray:
