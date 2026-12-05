@@ -4,6 +4,7 @@
 #   ./deploy.sh api        only the API container
 #   ./deploy.sh site       only the interface
 #   ./deploy.sh labels     download the public labels on the server and index them
+#                          (name some, as in "labels sprycel hydrea", to fetch only those)
 #   ./deploy.sh logs       the last lines the API wrote on the server
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -104,8 +105,15 @@ case "${1:-all}" in
   site) release_site ;;
   labels)
     # The running API keeps its search index in memory, so it is restarted to read the new labels.
-    on_server "docker exec medinfo python scripts/fetch_labels.py && systemctl restart medinfo" ;;
+    shift || true # what follows "labels" are the names of the labels wanted; none means all
+    for name in "$@"; do
+      # The names become part of a command run on the server, so only plain names pass.
+      case "$name" in
+        *[!a-z0-9-]*) echo "Not a label name: $name" >&2; exit 1 ;;
+      esac
+    done
+    on_server "docker exec medinfo python scripts/fetch_labels.py $* && systemctl restart medinfo" ;;
   logs) on_server "docker logs --tail 60 medinfo 2>&1" ;;
-  *) sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+  *) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac
 echo "Done: $(output site_url)"

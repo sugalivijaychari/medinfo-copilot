@@ -139,7 +139,7 @@ From the repository root:
 
 ```sh
 ./deploy.sh            # builds the API image and the interface and puts both on AWS
-./deploy.sh labels     # downloads the six public labels on the server and indexes them
+./deploy.sh labels     # downloads the public labels on the server and indexes them
 ./deploy.sh logs       # the API's last lines, to see it start
 ```
 
@@ -218,7 +218,7 @@ access requests, chats and cases recorded so far are gone. Switch when nobody is
 |---|---|
 | Release a code change | `./deploy.sh` (or `./deploy.sh api` / `./deploy.sh site`) |
 | See what the API is doing | `./deploy.sh logs` |
-| Refresh the labels | `./deploy.sh labels` |
+| Refresh the labels | `./deploy.sh labels`, or `./deploy.sh labels sprycel hydrea` for some of them |
 | Open a shell on the server | `aws ssm start-session --target "$(terraform -chdir=infra output -raw instance_id)"` |
 | Stop paying | `terraform -chdir=infra destroy` |
 
