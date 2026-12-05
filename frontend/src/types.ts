@@ -18,7 +18,7 @@ export interface DocumentInfo {
   pages: number;
   chunk_count: number;
   revised: string;
-  structured: number;
+  structured: boolean;
   has_indications: boolean;
   uploaded_at: string;
 }
@@ -137,7 +137,7 @@ export interface AuditRow {
   ts: string;
   audience: string;
   question: string;
-  triage: Partial<Triage>;
+  triage: Triage | null; // null when the turn failed before triage finished
   retrieved: { chunk_id: number; brand: string; section_no: string; page: number; score: number }[];
   answer: string;
   citations: { n: number; page: number; cited_text: string }[];
@@ -147,6 +147,33 @@ export interface AuditRow {
   latency_ms: number;
   input_tokens: number;
   output_tokens: number;
+}
+
+export type Outcome = Triage["intent"] | "failed";
+
+export interface QueueCount {
+  kind: CaseRecord["kind"];
+  new: number;
+  in_review: number;
+  submitted: number;
+  closed: number;
+}
+
+// The counts behind the overview screen, from GET /api/overview.
+export interface Overview {
+  scope: "everyone" | "own";
+  activity: {
+    turns: number;
+    first_turn_at: string | null;
+    last_turn_at: string | null;
+    outcomes: { outcome: Outcome; turns: number }[];
+    answered_with_citations: number;
+    median_seconds: number | null;
+    input_tokens: number;
+    output_tokens: number;
+  };
+  queue: QueueCount[];
+  library: { labels: number; pages: number; passages: number };
 }
 
 export interface Highlight {

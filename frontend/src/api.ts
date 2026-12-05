@@ -8,6 +8,7 @@ import type {
   DocumentInfo,
   Health,
   Highlight,
+  Overview,
   StreamEvent,
 } from "./types";
 
@@ -24,6 +25,9 @@ async function json<T>(res: Response): Promise<T> {
   }
   return res.json() as Promise<T>;
 }
+
+// The Swagger UI page the API serves about itself. Anyone may open it.
+export const API_REFERENCE = "/api/docs";
 
 const asJson = { method: "POST", headers: { "Content-Type": "application/json" } };
 
@@ -61,7 +65,8 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(patch),
     }).then((r) => json<CaseRecord>(r)),
-  audit: () => fetch("/api/audit").then((r) => json<AuditRow[]>(r)),
+  audit: (limit = 100) => fetch(`/api/audit?limit=${limit}`).then((r) => json<AuditRow[]>(r)),
+  overview: () => fetch("/api/overview").then((r) => json<Overview>(r)),
 };
 
 /** POST /api/chat and deliver each server-sent event as it arrives. */
