@@ -64,11 +64,22 @@ stops every charge.
 ## Step 1: store the Anthropic key
 
 The key goes straight into Parameter Store, encrypted. It never enters Terraform or git.
-Type the command with a leading space so the shell does not keep it in its history.
+The first command asks for the key without showing it or saving it in the shell's history:
+paste it and press Enter.
 
 ```sh
- aws ssm put-parameter --region ap-south-1 --name /medinfo/anthropic-api-key \
-   --type SecureString --value "sk-ant-..."
+read -rs -p "Anthropic key: " ANTHROPIC_KEY
+MSYS_NO_PATHCONV=1 aws ssm put-parameter --region ap-south-1 \
+  --name /medinfo/anthropic-api-key --type SecureString --value "$ANTHROPIC_KEY"
+unset ANTHROPIC_KEY
+```
+
+`MSYS_NO_PATHCONV=1` matters in Git Bash on Windows, which otherwise rewrites a name that
+starts with `/` into a Windows path and stores the key under the wrong name. Check it:
+
+```sh
+MSYS_NO_PATHCONV=1 aws ssm describe-parameters --region ap-south-1 \
+  --query "Parameters[].Name" --output text      # prints /medinfo/anthropic-api-key
 ```
 
 The region must be the one the server runs in, because the server reads the key from its

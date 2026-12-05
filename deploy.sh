@@ -8,6 +8,11 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
+# Git Bash on Windows rewrites any argument that starts with "/" into a Windows path, which
+# would turn the cache path "/index.html" into "C:/Program Files/Git/index.html". This
+# switches that off; it does nothing on macOS or Linux.
+export MSYS_NO_PATHCONV=1
+
 output() { terraform -chdir=infra output -raw "$1"; }
 region=$(output region)
 instance=$(output instance_id)
