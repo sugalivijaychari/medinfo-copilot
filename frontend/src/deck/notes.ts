@@ -73,7 +73,7 @@ export const NOTES = {
     "The blank page came from a copy step that skips a file when its size is unchanged, and a rebuilt index page is the same size as the old one. The release script now checks the live page every time.",
   ],
   closing: [
-    "The quickest way to understand it is to use it: request access, ask a dosing question and click a chip, ask about an unapproved use, then describe a side effect and open the Safety queue.",
+    "The quickest way to understand it is to use it: request access, ask a dosing question and click a chip, ask about an unapproved use, then describe a side effect and open the Review queue.",
     "The limits are real. Tables are read as running text. The evaluation set is small. One server with a file database has no failover. Submitting a case to Drug Safety is simulated.",
     "Real use would need a connection to a safety database, single sign-on, formal validation, and an evaluation set of hundreds of questions reviewed by clinicians.",
   ],

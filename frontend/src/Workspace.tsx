@@ -1,13 +1,18 @@
-// The product itself, for a visitor whose access is open: the screens and the label viewer.
+// The product itself, for a visitor whose access is open: the sidebar, one screen, and the label viewer.
 import { useRef, useState } from "react";
 import { AuditView } from "./audit/AuditView";
 import { CasesView } from "./cases/CasesView";
 import { ChatView } from "./chat/ChatView";
 import { useChat } from "./chat/useChat";
+import { LibraryView } from "./library/LibraryView";
 import { PdfPanel } from "./library/PdfPanel";
-import { Sidebar, type View } from "./library/Sidebar";
 import { useLibrary } from "./library/useLibrary";
+import { OverviewView } from "./overview/OverviewView";
+import { Sidebar, type View } from "./shell/Sidebar";
 import type { AccessState, Audience, DocumentInfo, ViewerTarget } from "./types";
+
+// The screens a label can be read beside.
+const SCREENS_WITH_THE_VIEWER: View[] = ["chat", "library"];
 
 export function Workspace({
   visitor,
@@ -18,7 +23,7 @@ export function Workspace({
   onActivity: () => void; // a question was asked, so the questions left have changed
   onSignOut: () => void;
 }) {
-  const [view, setView] = useState<View>("chat");
+  const [view, setView] = useState<View>("overview");
   const [audience, setAudience] = useState<Audience>("hcp");
   const [viewer, setViewer] = useState<ViewerTarget | null>(null);
   const [focusedCase, setFocusedCase] = useState<string | null>(null);
@@ -29,15 +34,13 @@ export function Workspace({
     onActivity();
   });
 
-  const openLabel = (document: DocumentInfo) => {
-    setView("chat");
+  const openLabel = (document: DocumentInfo) =>
     setViewer({
       docId: document.id,
       page: 1,
       title: `${document.brand}${document.generic ? ` (${document.generic})` : ""}`,
       subtitle: "Approved labeling",
     });
-  };
 
   const removeLabel = (document: DocumentInfo) => {
     if (!window.confirm(`Remove the ${document.brand} label from the library?`)) return;
@@ -64,43 +67,54 @@ export function Workspace({
         view={view}
         onView={setView}
         newCases={library.newCases}
-        documents={library.documents}
+        labels={library.documents.length}
+        visitor={visitor}
         health={library.health}
         unreachable={library.unreachable}
-        uploading={library.uploading}
-        notice={library.notice}
-        onUpload={pickFiles}
-        onOpen={openLabel}
-        onRemove={removeLabel}
-        visitor={visitor}
         onSignOut={onSignOut}
       />
+      {view === "overview" && (
+        <OverviewView
+          health={library.health}
+          onAsk={() => setView("chat")}
+          onOpenQueue={() => setView("cases")}
+          onOpenAudit={() => setView("audit")}
+        />
+      )}
       {view === "cases" && <CasesView focusId={focusedCase} onChanged={library.refresh} />}
       {view === "audit" && <AuditView />}
-      {view === "chat" && (
-        <>
-          <ChatView
-            audience={audience}
-            onAudience={setAudience}
-            messages={chat.messages}
-            busy={chat.busy}
-            firstBrand={library.documents[0]?.brand}
-            apiKeyMissing={library.health !== null && !library.health.api_key_configured}
-            onSend={chat.send}
-            onStartOver={() => {
-              chat.startOver();
-              setViewer(null);
-            }}
-            onUpload={pickFiles}
-            onOpen={setViewer}
-            onOpenCase={(id) => {
-              setFocusedCase(id);
-              setView("cases");
-            }}
-          />
-          {viewer && <PdfPanel target={viewer} onClose={() => setViewer(null)} />}
-        </>
+      {view === "library" && (
+        <LibraryView
+          documents={library.documents}
+          uploading={library.uploading}
+          notice={library.notice}
+          onUpload={pickFiles}
+          onOpen={openLabel}
+          onRemove={visitor.is_owner ? removeLabel : undefined}
+        />
       )}
+      {view === "chat" && (
+        <ChatView
+          audience={audience}
+          onAudience={setAudience}
+          messages={chat.messages}
+          busy={chat.busy}
+          firstBrand={library.documents[0]?.brand}
+          apiKeyMissing={library.health !== null && !library.health.api_key_configured}
+          onSend={chat.send}
+          onStartOver={() => {
+            chat.startOver();
+            setViewer(null);
+          }}
+          onUpload={pickFiles}
+          onOpen={setViewer}
+          onOpenCase={(id) => {
+            setFocusedCase(id);
+            setView("cases");
+          }}
+        />
+      )}
+      {viewer && SCREENS_WITH_THE_VIEWER.includes(view) && <PdfPanel target={viewer} onClose={() => setViewer(null)} />}
     </div>
   );
 }

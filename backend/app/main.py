@@ -1,4 +1,4 @@
-"""The MedInfo Copilot API: application start-up, the health route and the routers."""
+"""The MedInfo Copilot API: application start-up, the routers and the API reference."""
 import logging
 from contextlib import asynccontextmanager
 
@@ -6,9 +6,9 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from . import config
-from .api import access as access_routes, activity, documents as document_routes
+from .api import access as access_routes, activity, documents as document_routes, reference, service
 from .retrieval.index import index
-from .store import access as access_store, connection, documents
+from .store import access as access_store, connection
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 FRONTEND_ORIGINS = ["http://localhost:5173", "http://127.0.0.1:5173"]
@@ -27,22 +27,19 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="MedInfo Copilot", version="0.1.0", lifespan=lifespan)
+app = FastAPI(
+    title=reference.TITLE, version=reference.VERSION, summary=reference.SUMMARY,
+    description=reference.DESCRIPTION, openapi_tags=reference.TAGS, lifespan=lifespan,
+    # Swagger UI at /api/docs, drawn from the document at /api/openapi.json. Nothing here signs
+    # in through OAuth and one reference is enough, so the other two pages are switched off.
+    docs_url=reference.REFERENCE_PATH, openapi_url=reference.SCHEMA_PATH, redoc_url=None,
+    swagger_ui_oauth2_redirect_url=None, swagger_ui_parameters={"displayRequestDuration": True},
+    generate_unique_id_function=reference.operation_id,
+)
+reference.serve_reference(app)
 app.add_middleware(CORSMiddleware, allow_origins=FRONTEND_ORIGINS, allow_methods=["*"],
                    allow_headers=["*"])
 app.include_router(access_routes.router)
-app.include_router(document_routes.router)
 app.include_router(activity.router)
-
-
-@app.get("/api/health")
-def health():
-    return {
-        "status": "ok",
-        "api_key_configured": config.api_key_configured(),
-        "model": config.MODEL,
-        "retriever": config.RETRIEVER,
-        "embedding_model": config.EMBEDDING_MODEL if index.uses_embeddings else None,
-        "documents": len(documents.list_documents()),
-        "chunks": len(index.passages),
-    }
+app.include_router(document_routes.router)
+app.include_router(service.router)

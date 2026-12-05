@@ -1,4 +1,5 @@
 // The public page: what the product does, how an answer is produced, and the access card.
+import { API_REFERENCE } from "../api";
 import { DECK_ROUTE } from "../route";
 import type { AccessState } from "../types";
 import { AccessCard } from "./AccessCard";
@@ -30,6 +31,9 @@ const STEPS = [
   { name: "Record", text: "The whole turn is written to an audit trail." },
 ];
 
+const HEADER_LINK =
+  "rounded-lg border border-line bg-white px-3.5 py-1.5 text-[13px] font-medium text-ink transition hover:border-accent/50 hover:text-accent";
+
 const BUILT_WITH = ["Python · FastAPI", "React · TypeScript", "Claude API with citations", "BM25 + embeddings", "AWS · Terraform"];
 
 export function LandingPage({
@@ -50,14 +54,14 @@ export function LandingPage({
           </svg>
         </div>
         <span className="text-[15px] font-semibold text-ink">MedInfo Copilot</span>
-        <nav className="ml-auto flex items-center gap-4">
-          <a
-            href={DECK_ROUTE}
-            className="rounded-lg border border-line bg-white px-3.5 py-1.5 text-[13px] font-medium text-ink transition hover:border-accent/50 hover:text-accent"
-          >
+        <nav className="ml-auto flex items-center gap-2">
+          <a href={DECK_ROUTE} className={HEADER_LINK}>
             Presentation
           </a>
-          <span className="hidden text-xs text-slate-500 sm:inline">A demonstration project</span>
+          <a href={API_REFERENCE} className={HEADER_LINK}>
+            API reference
+          </a>
+          <span className="ml-2 hidden text-xs text-slate-500 sm:inline">A demonstration project</span>
         </nav>
       </header>
 

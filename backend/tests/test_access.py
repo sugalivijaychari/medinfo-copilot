@@ -133,7 +133,8 @@ def test_visitors_see_only_their_own_cases(outbox):
         ask_and_verify(client, outbox, email)
         approve(client, outbox)
     visitor = access_store.by_session(service.secrets.keyed_hash(first.cookies["medinfo_session"]))
-    case = cases.create_case("mi_request", "ZENTRAVIA", "hcp", f"{visitor.id}:chat", "question", {})
+    case = cases.create_case("mi_request", "ZENTRAVIA", "hcp", f"{visitor.id}:chat", "question",
+                             {"question": "question", "reason": "not an approved use"})
     assert [record["id"] for record in first.get("/api/cases").json()] == [case["id"]]
     assert second.get("/api/cases").json() == []
     assert second.patch(f"/api/cases/{case['id']}", json={"status": "closed"}).status_code == 404

@@ -59,14 +59,15 @@ export function ChatView({
   const note = AUDIENCES.find((option) => option.id === audience)?.note;
 
   return (
-    <main className="flex min-w-0 flex-1 flex-col">
-      <header className="flex items-center gap-3 border-b border-line bg-white px-6 py-2.5">
+    <main className="@container flex min-w-0 flex-1 flex-col">
+      <header className="flex min-h-[64px] shrink-0 items-center gap-3 border-b border-line bg-white px-8 py-3">
+        <h1 className="mr-2 hidden whitespace-nowrap text-[17px] font-semibold text-ink @2xl:block">Ask a question</h1>
         <div className="flex rounded-lg bg-slate-100 p-0.5 text-[13px]">
           {AUDIENCES.map((option) => (
             <button
               key={option.id}
               onClick={() => onAudience(option.id)}
-              className={`cursor-pointer rounded-md px-3 py-1.5 transition ${
+              className={`cursor-pointer whitespace-nowrap rounded-md px-3 py-1.5 transition ${
                 audience === option.id ? "bg-white font-medium text-ink shadow-sm" : "text-slate-500 hover:text-ink"
               }`}
             >
@@ -74,10 +75,10 @@ export function ChatView({
             </button>
           ))}
         </div>
-        <span className="text-xs text-slate-400">{note}</span>
+        <span className="hidden truncate text-xs text-slate-400 @5xl:inline">{note}</span>
         <button
           onClick={onStartOver}
-          className="ml-auto cursor-pointer rounded-lg border border-line px-3 py-1.5 text-[13px] text-slate-600 hover:bg-slate-50"
+          className="ml-auto cursor-pointer whitespace-nowrap rounded-lg border border-line px-3 py-1.5 text-[13px] text-slate-600 hover:bg-slate-50"
         >
           New conversation
         </button>

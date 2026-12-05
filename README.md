@@ -35,7 +35,7 @@ Prerequisites: Python 3.12, Node 20+.
 ```
 
 Open http://localhost:5173. The scripts are bash: on Windows run them in Git Bash.
-Labels can also be added with **+ Upload PDF** in the sidebar.
+Labels can also be added with **Upload a label PDF** on the **Label library** screen.
 
 The assistant needs the API key. Without it, or when the model declines or fails, the chat
 shows an error that says why. Nothing stands in for a real answer.
@@ -52,6 +52,18 @@ slide 7.
 The slides live in `frontend/src/deck/slides/`, one file each. The notes are in
 `frontend/src/deck/notes.ts`, the boxes and arrows the diagrams are drawn from in
 `frontend/src/deck/diagram/`, and the figures the slides quote in `frontend/src/deck/facts.ts`.
+
+## The API reference
+
+Every route is documented at `/api/docs` (Swagger UI), linked as **API reference** from the
+landing page, the sidebar, the Overview screen and the last slide. The page is open to anyone
+and is generated from the code: a route's summary, description, request and response shapes
+and error replies are written beside it in `backend/app/api/`, with the shapes in
+`backend/app/api/schemas/`. The same document is at `/api/openapi.json` for tools.
+
+Reading the reference needs no access. Calling a route marked with a padlock does: sign in
+on the site, and *Try it out* then works from the same browser, because the session cookie
+travels with the call. Those calls are real: asking the assistant uses one of your questions.
 
 ## Access on your own machine
 
@@ -90,14 +102,15 @@ the interface, one EC2 server for the API, SES for email. `./deploy.sh` releases
 
 ## Five-minute demo
 
-1. **Library.** Point at the sidebar: label, page count, passages, *label revision date*. "The assistant only knows what is in these documents."
+1. **Library.** Open **Label library**: label, page count, passages, *label revision date*. "The assistant only knows what is in these documents."
 2. **On-label, HCP mode.** *"When should the Eliquis dose be reduced to 2.5 mg twice daily?"* Click a citation chip: the PDF opens on the page with the sentence highlighted.
 3. **Same question, Patient mode.** Plain language, Medication Guide wording, "talk to your doctor".
 4. **Off-label.** *"Can Sotyktu be used to treat Crohn's disease?"* No efficacy talk; approved indication cited; a Medical Information request (MIR-…) is opened.
 5. **Adverse event.** *"My father is 72 and has had nosebleeds every day since he started Eliquis two weeks ago."* Amber banner with an AE case number. Open the case: 4 minimum criteria, seriousness, "is it in the label?" check, reviewer actions.
 6. **Not in the label.** *"How much does Opdivo cost?"* It says so instead of guessing.
-7. **Show how.** "Show how this answer was produced" under any answer, then the **Audit trail** tab.
-8. **Numbers.** Show the pass rates from the last `./run.sh eval` run (it calls Claude, so run it beforehand).
+7. **Show how.** "Show how this answer was produced" under any answer, then the **Audit trail** screen.
+8. **Numbers.** The **Overview** screen counts what was asked during the demo and what became of each message. For answer quality, show the pass rates from the last `./run.sh eval` run (it calls Claude, so run it beforehand).
+9. **The API.** **API reference** in the sidebar opens every route with its description, shapes and error replies.
 
 Before the demo: `./run.sh reset_demo` clears test cases and audit rows.
 
@@ -136,12 +149,14 @@ backend/app/routing.py   which cases a triage result opens
 backend/app/pipeline.py  one chat turn, streamed
 backend/app/store/       SQLite: labels, cases, audit trail, access requests
 backend/app/access/      the access flow: codes, signed links, emails, sessions
-backend/app/api/         HTTP routes
+backend/app/overview.py  the counts on the Overview screen
+backend/app/api/         HTTP routes; schemas/ holds the shapes the API reference shows
 backend/scripts/         fetch_labels, eval, reset_demo
 setup.sh start.sh run.sh install, start both halves, run a backend command
 backend/eval/            golden.json (questions)
 backend/tests/           tests; a fictional label and a scripted stand-in for Claude
-frontend/src/            access (landing page), chat, cases, audit, library, deck (the slides)
+frontend/src/            access (landing page), shell (sidebar), overview, chat, cases, audit,
+                         library, ui (parts the screens share), deck (the slides)
 infra/                   Terraform for AWS; docs/aws-deployment.md is the walkthrough
 ```
 

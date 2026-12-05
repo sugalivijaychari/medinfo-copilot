@@ -1,4 +1,5 @@
 // Slide 15: how to try it, and what the demo does not do.
+import { API_REFERENCE } from "../../api";
 import { HOME_ROUTE } from "../../route";
 import { QUALITY } from "../facts";
 import { Logo } from "../Logo";
@@ -7,7 +8,7 @@ const TO_TRY = [
   ["Request access", "on the home page; approval is by hand"],
   ["Ask a dosing question", "then click a numbered chip"],
   ["Ask about an unapproved use", "and see what it declines to discuss"],
-  ["Describe a side effect", "then open the Safety queue"],
+  ["Describe a side effect", "then open the Review queue"],
 ];
 
 const LIMITS = [
@@ -58,6 +59,16 @@ export function ClosingSlide() {
             {window.location.host}
           </a>
         </div>
+        <a
+          href={API_REFERENCE}
+          target="_blank"
+          rel="noreferrer"
+          onClick={(event) => event.stopPropagation()}
+          className="text-[16px] text-slate-300 underline-offset-4 hover:underline"
+        >
+          API reference: {window.location.host}
+          {API_REFERENCE}
+        </a>
         <a
           href={`https://${REPOSITORY}`}
           target="_blank"
