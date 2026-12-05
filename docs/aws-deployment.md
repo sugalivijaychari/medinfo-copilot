@@ -167,6 +167,51 @@ aws sesv2 create-email-identity --region ap-south-1 --email-identity someone@exa
 
 They get an AWS email with a link to click first.
 
+## If AWS has not verified the account for CloudFront
+
+A brand-new AWS account is often refused at step 4 with:
+
+```
+AccessDenied: Your account must be verified before you can add new CloudFront resources.
+```
+
+Only AWS Support can lift that. Open a case in the Support Center under **Account and
+billing**, paste the error with its request id, and say what the distribution is for. It can
+take a day or more.
+
+The site does not have to wait. With one setting the server answers visitors itself:
+
+```
+visitor ──HTTPS──► EC2 server ──┬── Caddy: HTTPS certificate, the built interface
+                                └── /api/* ──► the API container
+```
+
+Caddy is a small web server that obtains and renews a free certificate from Let's Encrypt on
+its own. The interface is still released to the S3 bucket; the server copies it from there.
+
+1. Add this line to `infra/terraform.tfvars`:
+
+   ```
+   use_cloudfront = false
+   ```
+
+2. Apply. This replaces the server and opens ports 80 and 443 to it.
+
+   ```sh
+   terraform -chdir=infra apply
+   terraform -chdir=infra output dns_record_for_the_site
+   ```
+
+3. The record printed is now an `A` record with the server's fixed IP address. Add it at the
+   DNS host. The certificate is issued a minute or two after the record is visible.
+4. Release the code and the labels as in step 5 (`./deploy.sh`, then `./deploy.sh labels`).
+
+**Switching back** once AWS has verified the account: remove the line (or set it to `true`),
+apply, replace the `A` record with the `CNAME` that `dns_record_for_the_site` then prints,
+and release again. Changing this setting in either direction replaces the server, and the
+new server's disk starts empty: the labels are fetched again with `./deploy.sh labels`, and
+access requests, chats and cases recorded so far are gone. Switch when nobody is using it.
+
 ## Day to day
 
 | To do this | Run |
@@ -184,6 +229,7 @@ and you are let in at once, with no question limit and with the right to remove 
 
 | What you see | Likely cause |
 |---|---|
+| "Your account must be verified before you can add new CloudFront resources" | A new account. See "If AWS has not verified the account for CloudFront" above. |
 | `terraform apply` waits a long time at certificate validation | The certificate's `CNAME` is missing or has the domain twice in its name. |
 | The page loads but the form says the service is not reachable | The API is not up yet. `./deploy.sh logs` shows why. The first start pulls the image and takes a minute. |
 | "Email address is not verified" in the logs | SES is still in the sandbox and the recipient is not verified (step 6). |

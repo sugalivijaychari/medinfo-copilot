@@ -9,12 +9,17 @@ output "dns_records_before_the_site_exists" {
   value       = concat([local.certificate_record], local.dkim_records)
 }
 
+output "front_door" {
+  description = "What answers visitors: cloudfront, or the server itself."
+  value       = var.use_cloudfront ? "cloudfront" : "server"
+}
+
 output "dns_record_for_the_site" {
-  description = "Add this last: it points the address at CloudFront."
+  description = "Add this last: it points the address at CloudFront, or at the server when CloudFront is off."
   value = {
     name  = var.site_domain
-    type  = "CNAME"
-    value = aws_cloudfront_distribution.site.domain_name
+    type  = var.use_cloudfront ? "CNAME" : "A"
+    value = var.use_cloudfront ? aws_cloudfront_distribution.site[0].domain_name : aws_eip.api.public_ip
   }
 }
 
@@ -27,7 +32,8 @@ output "site_bucket" {
 }
 
 output "distribution_id" {
-  value = aws_cloudfront_distribution.site.id
+  description = "Empty while CloudFront is off."
+  value       = var.use_cloudfront ? aws_cloudfront_distribution.site[0].id : ""
 }
 
 output "instance_id" {

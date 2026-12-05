@@ -38,7 +38,10 @@ data "aws_cloudfront_origin_request_policy" "pass_everything" {
   name = "Managed-AllViewerExceptHostHeader"
 }
 
+# Not created while use_cloudfront is false (see variables.tf).
 resource "aws_cloudfront_distribution" "site" {
+  count = var.use_cloudfront ? 1 : 0
+
   enabled             = true
   comment             = "${var.project}: interface and API"
   aliases             = [var.site_domain]

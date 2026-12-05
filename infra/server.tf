@@ -47,6 +47,49 @@ resource "aws_security_group" "api" {
   }
 }
 
+# Only while the server answers visitors itself (use_cloudfront = false): the two web ports,
+# open to everyone. Port 80 is needed to obtain the certificate and to redirect to HTTPS.
+resource "aws_security_group" "web" {
+  count       = var.use_cloudfront ? 0 : 1
+  name        = "${var.project}-web"
+  description = "HTTP and HTTPS from anyone, while the server answers visitors without CloudFront."
+  vpc_id      = data.aws_vpc.default.id
+
+  ingress {
+    description = "HTTP: certificate checks and the redirect to HTTPS"
+    from_port   = 80
+    to_port     = 80
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  ingress {
+    description = "HTTPS from visitors"
+    from_port   = 443
+    to_port     = 443
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+}
+
+locals {
+  # Without CloudFront the server fetches the built interface from the bucket itself.
+  read_the_interface = [
+    {
+      Sid      = "ListTheBuiltInterface"
+      Effect   = "Allow"
+      Action   = "s3:ListBucket"
+      Resource = aws_s3_bucket.site.arn
+    },
+    {
+      Sid      = "ReadTheBuiltInterface"
+      Effect   = "Allow"
+      Action   = "s3:GetObject"
+      Resource = "${aws_s3_bucket.site.arn}/*"
+    },
+  ]
+}
+
 # What the server itself is allowed to do: be managed without SSH, pull its image, read its
 # two secrets and send mail from the site's domain. Nothing else.
 resource "aws_iam_role" "api" {
@@ -71,7 +114,7 @@ resource "aws_iam_role_policy" "api" {
   role = aws_iam_role.api.id
   policy = jsonencode({
     Version = "2012-10-17"
-    Statement = [
+    Statement = concat([
       {
         Sid      = "LogInToTheRegistry"
         Effect   = "Allow"
@@ -96,7 +139,7 @@ resource "aws_iam_role_policy" "api" {
         Action   = "ses:SendEmail"
         Resource = "*"
       },
-    ]
+    ], [for statement in local.read_the_interface : statement if !var.use_cloudfront])
   })
 }
 
@@ -109,7 +152,7 @@ resource "aws_instance" "api" {
   ami                    = data.aws_ssm_parameter.amazon_linux.value
   instance_type          = var.instance_type
   subnet_id              = data.aws_subnets.default.ids[0]
-  vpc_security_group_ids = [aws_security_group.api.id]
+  vpc_security_group_ids = concat([aws_security_group.api.id], aws_security_group.web[*].id)
   iam_instance_profile   = aws_iam_instance_profile.api.name
 
   user_data = templatefile("${path.module}/server-setup.sh.tftpl", {
@@ -121,6 +164,9 @@ resource "aws_instance" "api" {
     owner_email             = var.owner_email
     email_from              = local.email_from
     public_url              = "https://${var.site_domain}"
+    serve_site              = !var.use_cloudfront
+    site_domain             = var.site_domain
+    site_bucket             = aws_s3_bucket.site.bucket
   })
   user_data_replace_on_change = true
 

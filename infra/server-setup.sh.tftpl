@@ -58,5 +58,76 @@ RestartSec=30
 WantedBy=multi-user.target
 UNIT
 
+%{ if serve_site }
+# ---------------------------------------------------------------------------------------
+# No CloudFront: this server answers visitors itself. Caddy is a small web server that
+# obtains and renews a free HTTPS certificate (Let's Encrypt) on its own, serves the built
+# interface from disk and passes /api/* to the API container.
+mkdir -p /opt/medinfo/site /opt/medinfo/caddy
+
+cat > /opt/medinfo/Caddyfile <<'CADDY'
+${site_domain} {
+	# The API. Answers stream word by word, so nothing is held back or compressed.
+	handle /api/* {
+		reverse_proxy 127.0.0.1:8000 {
+			flush_interval -1
+		}
+	}
+
+	# Everything else is the built interface.
+	handle {
+		root * /srv/site
+		encode gzip
+
+		# Files with a fingerprint in their name never change; the page that names them must
+		# always be fetched fresh.
+		@fingerprinted path /assets/*
+		header @fingerprinted Cache-Control "public, max-age=31536000, immutable"
+		@page path / /index.html
+		header @page Cache-Control "no-cache"
+
+		file_server
+	}
+}
+CADDY
+
+cat > /opt/medinfo/start-web.sh <<'SCRIPT'
+#!/bin/bash
+# Fetch the newest interface from the bucket and run the web server in the foreground.
+set -euo pipefail
+
+aws s3 sync "s3://${site_bucket}" /opt/medinfo/site --delete --region "${region}"
+docker rm --force medinfo-web 2>/dev/null || true
+
+# Host networking lets it listen on ports 80 and 443 and reach the API on 127.0.0.1:8000.
+# /data keeps the certificate across restarts, so it is not requested again each time.
+exec docker run --name medinfo-web --rm --network host \
+  --volume /opt/medinfo/Caddyfile:/etc/caddy/Caddyfile:ro \
+  --volume /opt/medinfo/site:/srv/site:ro \
+  --volume /opt/medinfo/caddy:/data \
+  public.ecr.aws/docker/library/caddy:2
+SCRIPT
+chmod 700 /opt/medinfo/start-web.sh
+
+cat > /etc/systemd/system/medinfo-web.service <<'UNIT'
+[Unit]
+Description=MedInfo Copilot web server
+After=docker.service network-online.target
+Requires=docker.service
+
+[Service]
+ExecStart=/opt/medinfo/start-web.sh
+ExecStop=/usr/bin/docker stop medinfo-web
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+%{ endif }
+
 systemctl daemon-reload
 systemctl enable --now medinfo
+%{ if serve_site }
+systemctl enable --now medinfo-web
+%{ endif }

@@ -32,14 +32,24 @@ resource "aws_route53_record" "dkim" {
 }
 
 resource "aws_route53_record" "site" {
-  count   = local.manage_dns ? 1 : 0
+  count   = local.manage_dns && var.use_cloudfront ? 1 : 0
   zone_id = var.route53_zone_id
   name    = var.site_domain
   type    = "A"
 
   alias {
-    name                   = aws_cloudfront_distribution.site.domain_name
-    zone_id                = aws_cloudfront_distribution.site.hosted_zone_id
+    name                   = aws_cloudfront_distribution.site[0].domain_name
+    zone_id                = aws_cloudfront_distribution.site[0].hosted_zone_id
     evaluate_target_health = false
   }
+}
+
+# Without CloudFront the address points straight at the server's fixed IP.
+resource "aws_route53_record" "site_on_server" {
+  count   = local.manage_dns && !var.use_cloudfront ? 1 : 0
+  zone_id = var.route53_zone_id
+  name    = var.site_domain
+  type    = "A"
+  records = [aws_eip.api.public_ip]
+  ttl     = 300
 }

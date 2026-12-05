@@ -16,6 +16,7 @@ export MSYS_NO_PATHCONV=1
 output() { terraform -chdir=infra output -raw "$1"; }
 region=$(output region)
 instance=$(output instance_id)
+front_door=$(output front_door) # "cloudfront", or "server" while CloudFront is switched off
 
 # Run a command on the server through Systems Manager (no SSH key, no open port) and print
 # what it wrote.
@@ -51,8 +52,13 @@ release_site() {
     --cache-control "public,max-age=31536000,immutable"
   # index.html names those files, so it must always be fetched fresh.
   aws s3 cp frontend/dist/index.html "s3://$bucket/index.html" --cache-control "no-cache"
-  aws cloudfront create-invalidation --distribution-id "$(output distribution_id)" \
-    --paths "/index.html" "/" --query Invalidation.Status --output text
+  if [ "$front_door" = "cloudfront" ]; then
+    aws cloudfront create-invalidation --distribution-id "$(output distribution_id)" \
+      --paths "/index.html" "/" --query Invalidation.Status --output text
+  else
+    # Without CloudFront the server keeps its own copy of the interface: have it fetch this one.
+    on_server "aws s3 sync s3://$bucket /opt/medinfo/site --delete --region $region"
+  fi
 }
 
 case "${1:-all}" in

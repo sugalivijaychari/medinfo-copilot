@@ -39,3 +39,9 @@ variable "route53_zone_id" {
   type        = string
   default     = ""
 }
+
+variable "use_cloudfront" {
+  description = "true: CloudFront in front of S3 and the server, the intended setup. false: the server answers visitors itself, with its own HTTPS certificate. That is for a new AWS account that has not yet been verified for CloudFront; set it back to true once it has."
+  type        = bool
+  default     = true
+}

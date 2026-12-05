@@ -25,7 +25,8 @@ resource "aws_ecr_lifecycle_policy" "api" {
 
 data "aws_caller_identity" "current" {}
 
-# The interface's files. The bucket is private: only CloudFront may read it.
+# The interface's files. The bucket is private: CloudFront reads it, or the server itself
+# when it is serving the site without CloudFront.
 resource "aws_s3_bucket" "site" {
   bucket        = "${var.project}-site-${data.aws_caller_identity.current.account_id}"
   force_destroy = true
@@ -40,6 +41,7 @@ resource "aws_s3_bucket_public_access_block" "site" {
 }
 
 resource "aws_s3_bucket_policy" "site" {
+  count  = var.use_cloudfront ? 1 : 0
   bucket = aws_s3_bucket.site.id
   policy = jsonencode({
     Version = "2012-10-17"
@@ -49,7 +51,7 @@ resource "aws_s3_bucket_policy" "site" {
       Principal = { Service = "cloudfront.amazonaws.com" }
       Action    = "s3:GetObject"
       Resource  = "${aws_s3_bucket.site.arn}/*"
-      Condition = { StringEquals = { "AWS:SourceArn" = aws_cloudfront_distribution.site.arn } }
+      Condition = { StringEquals = { "AWS:SourceArn" = aws_cloudfront_distribution.site[0].arn } }
     }]
   })
 }
