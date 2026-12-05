@@ -2,7 +2,7 @@
 // icon, and a line of detail. Its colour says what kind of thing it is (see tones.ts).
 import type { ReactNode } from "react";
 import type { Point } from "./geometry";
-import { Icon, type IconName } from "./Icon";
+import { Icon, type IconName } from "../../ui/Icon";
 import { TONES, type Tone } from "./tones";
 
 export function Node({

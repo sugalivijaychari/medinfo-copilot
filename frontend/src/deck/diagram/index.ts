@@ -1,6 +1,6 @@
 // Everything a slide needs to draw a diagram.
 export { Canvas, CANVAS_WIDTH } from "./Canvas";
-export { Icon } from "./Icon";
+export { Icon } from "../../ui/Icon";
 export { Legend } from "./Legend";
 export { Node } from "./Node";
 export { Stat } from "./Stat";
