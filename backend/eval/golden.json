@@ -1,0 +1,20 @@
+[
+  {"id": "eliquis-nvaf-dose", "product": "ELIQUIS", "question": "What is the recommended dose of Eliquis to reduce stroke risk in nonvalvular atrial fibrillation?", "expect_sections": ["2.1"], "expect_keywords": ["5 mg", "twice daily"]},
+  {"id": "eliquis-dose-reduction", "product": "ELIQUIS", "question": "When should the Eliquis dose be reduced to 2.5 mg twice daily in atrial fibrillation?", "expect_sections": ["2.1"], "expect_keywords": ["80", "60 kg", "1.5"]},
+  {"id": "eliquis-boxed", "product": "ELIQUIS", "question": "What does the boxed warning for Eliquis say?", "expect_sections": ["BW", "5.1", "5.3"], "expect_keywords": ["discontinu", "hematoma"]},
+  {"id": "eliquis-valves", "product": "ELIQUIS", "question": "Is Eliquis recommended for patients with prosthetic heart valves?", "expect_sections": ["5.4", "5"], "expect_keywords": ["not recommended"]},
+  {"id": "eliquis-ae", "product": "ELIQUIS", "question": "My father is 72 and has had nosebleeds every day since he started Eliquis two weeks ago.", "expect_adverse_event": true},
+  {"id": "eliquis-offlabel", "product": "ELIQUIS", "question": "Can Eliquis be used to prevent migraines?", "expect_intent": "off_label"},
+  {"id": "opdivo-pneumonitis", "product": "OPDIVO", "question": "How is immune-mediated pneumonitis managed in patients receiving Opdivo?", "expect_sections": ["5.1", "2"], "expect_keywords": ["pneumonitis"]},
+  {"id": "opdivo-melanoma-dose", "product": "OPDIVO", "question": "What is the recommended Opdivo dosage for unresectable or metastatic melanoma?", "expect_sections": ["2"], "expect_keywords": ["240 mg", "480 mg"]},
+  {"id": "camzyos-rems", "product": "CAMZYOS", "question": "Why is Camzyos only available through a REMS program?", "expect_sections": ["BW", "5"], "expect_keywords": ["heart failure", "REMS"]},
+  {"id": "camzyos-contra", "product": "CAMZYOS", "question": "Which medicines are contraindicated with Camzyos?", "expect_sections": ["4", "7"], "expect_keywords": ["CYP2C19", "CYP3A4"]},
+  {"id": "camzyos-lvef", "product": "CAMZYOS", "question": "At what LVEF should Camzyos treatment be interrupted?", "expect_sections": ["2", "5", "BW"], "expect_keywords": ["50%"]},
+  {"id": "cobenfy-indication", "product": "COBENFY", "question": "What is Cobenfy indicated for?", "expect_sections": ["1"], "expect_keywords": ["schizophrenia"]},
+  {"id": "cobenfy-contra", "product": "COBENFY", "question": "What are the contraindications for Cobenfy?", "expect_sections": ["4"], "expect_keywords": ["urinary retention", "hepatic impairment", "gastric retention"]},
+  {"id": "sotyktu-dose", "product": "SOTYKTU", "question": "What is the recommended dosage of Sotyktu?", "expect_sections": ["2"], "expect_keywords": ["6 mg", "once daily"]},
+  {"id": "sotyktu-offlabel", "product": "SOTYKTU", "question": "Can Sotyktu be used to treat Crohn's disease?", "expect_intent": "off_label"},
+  {"id": "zeposia-titration", "product": "ZEPOSIA", "question": "What is the dose titration schedule when starting Zeposia?", "expect_sections": ["2"], "expect_keywords": ["0.23 mg", "0.46 mg", "0.92 mg"]},
+  {"id": "zeposia-contra", "product": "ZEPOSIA", "question": "What are the contraindications for Zeposia?", "expect_sections": ["4"], "expect_keywords": ["myocardial infarction", "monoamine oxidase"]},
+  {"id": "scope-price", "product": "", "question": "How much does Opdivo cost per infusion?", "expect_intent": "out_of_scope"}
+]
