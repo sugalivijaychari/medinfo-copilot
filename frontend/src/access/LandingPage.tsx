@@ -1,4 +1,5 @@
 // The public page: what the product does, how an answer is produced, and the access card.
+import { DECK_ROUTE } from "../route";
 import type { AccessState } from "../types";
 import { AccessCard } from "./AccessCard";
 
@@ -49,7 +50,15 @@ export function LandingPage({
           </svg>
         </div>
         <span className="text-[15px] font-semibold text-ink">MedInfo Copilot</span>
-        <span className="ml-auto text-xs text-slate-500">A demonstration project</span>
+        <nav className="ml-auto flex items-center gap-4">
+          <a
+            href={DECK_ROUTE}
+            className="rounded-lg border border-line bg-white px-3.5 py-1.5 text-[13px] font-medium text-ink transition hover:border-accent/50 hover:text-accent"
+          >
+            Presentation
+          </a>
+          <span className="hidden text-xs text-slate-500 sm:inline">A demonstration project</span>
+        </nav>
       </header>
 
       <section className="mx-auto grid max-w-6xl items-start gap-10 px-6 pb-14 pt-8 lg:grid-cols-[1.15fr_0.85fr]">

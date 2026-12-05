@@ -1,4 +1,5 @@
 // The left column: navigation, the label library and the connection status.
+import { DECK_ROUTE } from "../route";
 import type { AccessState, DocumentInfo, Health } from "../types";
 
 export type View = "chat" | "cases" | "audit";
@@ -67,6 +68,16 @@ export function Sidebar({
             )}
           </button>
         ))}
+        {/* A new tab, so the conversation in this one is not lost. */}
+        <a
+          href={DECK_ROUTE}
+          target="_blank"
+          rel="noreferrer"
+          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-slate-300 transition hover:bg-white/6 hover:text-white"
+        >
+          <span className="flex-1">Presentation</span>
+          <span className="text-slate-500">↗</span>
+        </a>
       </nav>
 
       <div className="mt-5 flex items-center justify-between px-5">
