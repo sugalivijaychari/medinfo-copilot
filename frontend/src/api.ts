@@ -1,0 +1,75 @@
+// Calls to the MedInfo API. Every failure becomes an Error with the server's own message.
+import type { AuditRow, Audience, CaseRecord, DocumentInfo, Health, Highlight, StreamEvent } from "./types";
+
+async function json<T>(res: Response): Promise<T> {
+  if (!res.ok) {
+    let detail = `${res.status} ${res.statusText}`;
+    try {
+      const body = await res.json();
+      if (body?.detail) detail = typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail);
+    } catch {
+      /* not JSON */
+    }
+    throw new Error(detail);
+  }
+  return res.json() as Promise<T>;
+}
+
+export const api = {
+  health: () => fetch("/api/health").then((r) => json<Health>(r)),
+  documents: () => fetch("/api/documents").then((r) => json<DocumentInfo[]>(r)),
+  upload: (file: File) => {
+    const body = new FormData();
+    body.append("file", file);
+    return fetch("/api/documents", { method: "POST", body }).then((r) => json<DocumentInfo>(r));
+  },
+  remove: (id: string) => fetch(`/api/documents/${id}`, { method: "DELETE" }).then((r) => json<unknown>(r)),
+  highlight: (docId: string, page: number, quote: string, chunkId?: number) => {
+    const params = new URLSearchParams({ page: String(page), q: quote.slice(0, 1500) });
+    if (chunkId !== undefined) params.set("chunk_id", String(chunkId));
+    return fetch(`/api/documents/${docId}/highlight?${params}`).then((r) => json<Highlight>(r));
+  },
+  cases: () => fetch("/api/cases").then((r) => json<CaseRecord[]>(r)),
+  updateCase: (id: string, patch: { status?: CaseRecord["status"]; reviewer_notes?: string }) =>
+    fetch(`/api/cases/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(patch),
+    }).then((r) => json<CaseRecord>(r)),
+  audit: () => fetch("/api/audit").then((r) => json<AuditRow[]>(r)),
+};
+
+/** POST /api/chat and deliver each server-sent event as it arrives. */
+export async function streamChat(
+  body: { message: string; history: { role: string; content: string }[]; audience: Audience; conversation_id: string },
+  onEvent: (e: StreamEvent) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  const res = await fetch("/api/chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal,
+  });
+  if (!res.ok || !res.body) throw new Error(`Chat request failed (${res.status})`);
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let cut: number;
+    while ((cut = buffer.indexOf("\n\n")) >= 0) {
+      const frame = buffer.slice(0, cut);
+      buffer = buffer.slice(cut + 2);
+      let event = "message";
+      let data = "";
+      for (const line of frame.split("\n")) {
+        if (line.startsWith("event: ")) event = line.slice(7).trim();
+        else if (line.startsWith("data: ")) data += line.slice(6);
+      }
+      if (data) onEvent({ event, data: JSON.parse(data) } as StreamEvent);
+    }
+  }
+}

@@ -1,0 +1,181 @@
+// The shapes the API sends and the chat keeps.
+export type Audience = "hcp" | "patient";
+
+export interface Health {
+  api_key_configured: boolean;
+  model: string;
+  retriever: "hybrid" | "bm25";
+  embedding_model: string | null;
+  documents: number;
+  chunks: number;
+}
+
+export interface DocumentInfo {
+  id: string;
+  brand: string;
+  generic: string;
+  filename: string;
+  pages: number;
+  chunk_count: number;
+  revised: string;
+  structured: number;
+  has_indications: boolean;
+  uploaded_at: string;
+}
+
+export interface Source {
+  n: number;
+  chunk_id: number;
+  doc_id: string;
+  brand: string;
+  generic: string;
+  section_no: string;
+  section_title: string;
+  page: number;
+  snippet: string;
+  score: number;
+  bm25_rank: number | null;
+  dense_rank: number | null;
+}
+
+export interface Citation {
+  index: number;
+  n: number;
+  chunk_id: number;
+  doc_id: string;
+  page: number;
+  rects: number[][];
+  cited_text: string;
+}
+
+export interface AdverseEvent {
+  detected: boolean;
+  suspect_product: string;
+  event_description: string;
+  event_terms: string[];
+  patient_identifiable: boolean;
+  patient_details: string;
+  reporter_type: string;
+  reporter_identifiable: boolean;
+  seriousness: "serious" | "non_serious" | "unknown";
+  seriousness_criteria: string[];
+  onset: string;
+  outcome: string;
+}
+
+export interface Triage {
+  intent: "label_question" | "off_label" | "out_of_scope" | "chitchat";
+  products: string[];
+  search_query: string;
+  off_label_reason: string;
+  adverse_event: AdverseEvent;
+  product_quality_complaint: boolean;
+  emergency: boolean;
+  rationale: string;
+  engine?: string;
+  timing_ms?: number;
+}
+
+export interface CaseRecord {
+  id: string;
+  kind: "adverse_event" | "mi_request" | "product_complaint";
+  status: "new" | "in_review" | "submitted" | "closed";
+  created_at: string;
+  updated_at: string;
+  product: string;
+  audience: string;
+  conversation_id: string;
+  source_text: string;
+  reviewer_notes: string;
+  payload: Partial<AdverseEvent> & {
+    criteria?: Record<string, boolean>;
+    valid_case?: boolean;
+    missing?: string[];
+    emergency?: boolean;
+    label_mentions?: { term: string; sections: string[] }[];
+    reporting_note?: string;
+    question?: string;
+    reason?: string;
+    description?: string;
+  };
+}
+
+export interface DoneInfo {
+  audit_id: number;
+  model: string;
+  stop_reason: string;
+  latency_ms: number;
+  timings: Record<string, number>;
+  input_tokens: number;
+  output_tokens: number;
+  cited_sources: number[];
+}
+
+export interface Segment {
+  index: number;
+  text: string;
+  citations: Citation[];
+}
+
+export interface ChatMessage {
+  id: string;
+  role: "user" | "assistant";
+  text: string; // user text, or the plain answer text for history
+  segments: Segment[];
+  stage: "triage" | "retrieval" | "generation" | "done";
+  triage?: Triage;
+  cases: CaseRecord[];
+  sources: Source[];
+  retriever?: string;
+  retrievalMs?: number;
+  done?: DoneInfo;
+  error?: string;
+}
+
+export interface AuditRow {
+  id: number;
+  ts: string;
+  audience: string;
+  question: string;
+  triage: Partial<Triage>;
+  retrieved: { chunk_id: number; brand: string; section_no: string; page: number; score: number }[];
+  answer: string;
+  citations: { n: number; page: number; cited_text: string }[];
+  case_ids: string[];
+  model: string;
+  stop_reason: string;
+  latency_ms: number;
+  input_tokens: number;
+  output_tokens: number;
+}
+
+export interface Highlight {
+  page: number;
+  width: number;
+  height: number;
+  rects: number[][];
+  approximate?: boolean;
+  partial?: boolean;
+}
+
+export type StreamEvent =
+  | { event: "status"; data: { stage: ChatMessage["stage"] } }
+  | { event: "triage"; data: Triage }
+  | { event: "case"; data: CaseRecord }
+  | { event: "sources"; data: { sources: Source[]; retriever: string; timing_ms: number } }
+  | { event: "block"; data: { index: number } }
+  | { event: "text"; data: { index: number; text: string } }
+  | { event: "citation"; data: Citation }
+  | { event: "done"; data: DoneInfo }
+  | { event: "error"; data: { message: string } };
+
+// What the label viewer should show.
+export interface ViewerTarget {
+  docId: string;
+  page: number;
+  title: string;
+  subtitle: string;
+  quote?: string;
+  chunkId?: number;
+  blockRects?: number[][];
+}

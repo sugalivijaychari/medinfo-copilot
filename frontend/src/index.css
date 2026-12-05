@@ -1,0 +1,21 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --color-ink: #0f1f2e;
+  --color-ink-soft: #1c3145;
+  --color-paper: #f6f7f5;
+  --color-line: #e2e5e1;
+  --color-accent: #0f766e;
+  --color-accent-soft: #e6f4f1;
+}
+
+html, body, #root { height: 100%; }
+body { background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+
+.scroll-slim { scrollbar-width: thin; scrollbar-color: #c9cfc8 transparent; }
+.caret::after { content: ""; display: inline-block; width: 7px; height: 1.05em; margin-left: 2px; vertical-align: text-bottom; background: var(--color-accent); animation: blink 1s steps(2) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+@keyframes pulse-hl { 0% { opacity: 0; } 30% { opacity: 1; } 100% { opacity: 1; } }
+.hl-rect { animation: pulse-hl 0.6s ease-out; }
+.react-pdf__Page__canvas { display: block; }
