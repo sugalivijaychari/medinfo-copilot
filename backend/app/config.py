@@ -30,3 +30,30 @@ MAX_UPLOAD_MEGABYTES = int(os.getenv("MEDINFO_MAX_UPLOAD_MB", "40"))
 def api_key_configured() -> bool:
     """True when the Anthropic SDK has a credential to resolve."""
     return bool(os.getenv("ANTHROPIC_API_KEY") or os.getenv("ANTHROPIC_AUTH_TOKEN"))
+
+
+# Access. Visitors ask for access, prove their email with a code, and wait for the owner.
+OWNER_EMAIL = os.getenv("MEDINFO_OWNER_EMAIL", "").strip().lower()
+# Signs the approve and decline links and hashes codes and session tokens. Must be set.
+SECRET_KEY = os.getenv("MEDINFO_SECRET_KEY", "")
+# The address visitors use, for the links inside emails.
+PUBLIC_URL = os.getenv("MEDINFO_PUBLIC_URL", "http://localhost:5173").rstrip("/")
+ACCESS_HOURS = int(os.getenv("MEDINFO_ACCESS_HOURS", "24"))
+QUESTIONS_PER_ACCESS = int(os.getenv("MEDINFO_QUESTIONS_PER_ACCESS", "30"))
+# Browsers send a "Secure" cookie over HTTPS only, so local development over HTTP turns it off.
+COOKIE_SECURE = os.getenv("MEDINFO_COOKIE_SECURE", "1") != "0"
+
+# Email. "ses" sends through Amazon SES; "log" writes each email to the server log, for
+# development on a machine with no AWS account. There is no default: it must be chosen.
+EMAIL_DELIVERY = os.getenv("MEDINFO_EMAIL_DELIVERY", "")
+EMAIL_FROM = os.getenv("MEDINFO_EMAIL_FROM", "")
+AWS_REGION = os.getenv("AWS_REGION", os.getenv("AWS_DEFAULT_REGION", "us-east-1"))
+
+
+def access_settings_missing() -> list[str]:
+    """The names of required access settings that are not set."""
+    required = {"MEDINFO_OWNER_EMAIL": OWNER_EMAIL, "MEDINFO_SECRET_KEY": SECRET_KEY,
+                "MEDINFO_EMAIL_DELIVERY": EMAIL_DELIVERY}
+    if EMAIL_DELIVERY == "ses":
+        required["MEDINFO_EMAIL_FROM"] = EMAIL_FROM
+    return [name for name, value in required.items() if not value]

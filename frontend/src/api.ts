@@ -1,5 +1,15 @@
 // Calls to the MedInfo API. Every failure becomes an Error with the server's own message.
-import type { AuditRow, Audience, CaseRecord, DocumentInfo, Health, Highlight, StreamEvent } from "./types";
+import type {
+  AccessForm,
+  AccessState,
+  AuditRow,
+  Audience,
+  CaseRecord,
+  DocumentInfo,
+  Health,
+  Highlight,
+  StreamEvent,
+} from "./types";
 
 async function json<T>(res: Response): Promise<T> {
   if (!res.ok) {
@@ -14,6 +24,21 @@ async function json<T>(res: Response): Promise<T> {
   }
   return res.json() as Promise<T>;
 }
+
+const asJson = { method: "POST", headers: { "Content-Type": "application/json" } };
+
+export const access = {
+  me: () => fetch("/api/access/me").then((r) => json<AccessState>(r)),
+  request: (form: AccessForm) =>
+    fetch("/api/access/request", { ...asJson, body: JSON.stringify(form) }).then((r) =>
+      json<{ request_id: string; email: string }>(r),
+    ),
+  verify: (request_id: string, code: string) =>
+    fetch("/api/access/verify", { ...asJson, body: JSON.stringify({ request_id, code }) }).then((r) =>
+      json<AccessState>(r),
+    ),
+  signOut: () => fetch("/api/access/sign-out", { method: "POST" }).then((r) => json<AccessState>(r)),
+};
 
 export const api = {
   health: () => fetch("/api/health").then((r) => json<Health>(r)),
@@ -51,7 +76,8 @@ export async function streamChat(
     body: JSON.stringify(body),
     signal,
   });
-  if (!res.ok || !res.body) throw new Error(`Chat request failed (${res.status})`);
+  if (!res.ok) await json(res); // throws with the server's own reason, e.g. no questions left
+  if (!res.body) throw new Error("The server sent no stream.");
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
