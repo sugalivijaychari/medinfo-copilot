@@ -1,0 +1,92 @@
+# Working on this repository
+
+## How a change reaches main
+
+Nothing is pushed to `main` directly. Each change is made on its own branch, opened as a
+pull request, checked by CI, and merged only after I have reviewed it.
+
+One logical change per commit, with a message that says what changed and why.
+
+## Where code goes
+
+| Folder | What belongs there |
+|---|---|
+| `backend/scripts/` | The commands. Each file reads its arguments, calls the package and prints. |
+| `backend/app/labels/` | A label PDF in, section-aware passages out; and from a citation back to its place on the page. |
+| `backend/app/retrieval/` | Search over the stored passages: BM25, embeddings and their fusion. |
+| `backend/app/assistant/` | Everything that talks to Claude: the prompts, intake triage, the cited answer. |
+| `backend/app/routing.py` | Compliance routing: which cases a triage result opens. Plain code, no model. |
+| `backend/app/pipeline.py` | One chat turn as a fixed sequence of steps. |
+| `backend/app/store/` | SQLite: labels and passages, the case queue, the audit trail. |
+| `backend/app/api/` | HTTP routes. They validate input and call the modules above. |
+| `backend/app/evaluation/` | Scoring a chat turn against a golden question. |
+| `backend/eval/golden.json` | Evaluation questions. Every expected fact is copied from a label. |
+| `backend/tests/` | Tests, and the only place a stand-in for Claude may live. |
+| `frontend/src/<feature>/` | One folder per screen: `chat`, `cases`, `audit`, `library`. |
+
+Code never contains a medical fact. Facts live in the labels, and for the evaluation in
+`golden.json` with the label section they came from.
+
+## Code standards
+
+The code is written to be read by a person who has not seen it before.
+
+**Small files, small functions**
+
+- A Python file stays under about **200 lines**. When one grows past that, it is doing more
+  than one job: split it. CI prints a warning for any file over the guideline.
+- A function stays under about **40 lines** and does one thing. If it needs a comment to
+  separate its steps, those steps are functions.
+- A Python line stays within **110 characters**.
+- A TypeScript file holds one component or one hook and stays under about **200 lines**.
+  Tailwind class strings may run long; logic may not.
+
+**Names that explain themselves**
+
+- Functions are named for what they do (`find_body_start`, `open_cases`), values for what
+  they hold (`passages_for_indexing`, `sentences_missed`).
+- No abbreviations and no single letters, except a loop counter in a very short loop.
+- A number or pattern that means something gets a name and a comment that says what it
+  means: `SHORTEST_TERM_MATCHED = 4`, not a bare `4`.
+
+**Functions over state**
+
+- A function takes what it needs as arguments and returns its result. It does not reach
+  into globals or change its inputs.
+- Data that travels together is a small dataclass with named fields (`Passage`, `Chunk`,
+  `RankedPassage`), not a tuple or a dictionary built on the spot.
+- Reading PDFs, the database, the network and Claude happen at the edges: `store/`,
+  `assistant/`, `labels/blocks.py`, `labels/locate.py`, `api/` and `scripts/`. The code in
+  between only transforms data, so it can be read and tested without touching a file.
+
+**Regular expressions**
+
+A pattern is a named constant with a comment in words.
+
+**Comments and docstrings**
+
+- Every module starts with one line that says what it is for.
+- A docstring says what a function is for when the name does not already say it. An
+  example in the docstring is better than a description, and CI runs the examples.
+- A comment explains why, never what the next line does.
+
+**No fallbacks that hide a failure**
+
+When something the answer depends on is missing or fails (the API key, the model, the
+embedding model), the code raises and the user sees why. It never substitutes a canned
+answer, a keyword guess or a weaker method without being asked to.
+
+**Dependencies**
+
+The standard library first. A new package needs a reason, goes in `requirements.txt` or
+`package.json`, and is mentioned in the pull request.
+
+## Before opening a pull request
+
+```sh
+cd backend && python -m pytest tests -q --doctest-modules app
+cd frontend && npm run build
+```
+
+Both must pass. A change to prompts, retrieval or label parsing also says in the pull
+request what `python scripts/eval.py` showed before and after.
