@@ -25,6 +25,11 @@ visitor ──HTTPS──► CloudFront ──┬── everything else ──�
 | **SSM Session Manager** | How commands reach the server. There is no SSH key and no open SSH port. |
 | **IAM** | The server's role: pull its image, read its two secrets, send mail. Nothing else. |
 
+**Region.** Everything lives in one region, set by `region` in `infra/variables.tf`. The
+default is Mumbai (`ap-south-1`). The one exception is the HTTPS certificate: CloudFront is a
+global service and only accepts certificates issued in `us-east-1`, so Terraform creates
+that single item there. Nothing has to be done by hand for it.
+
 Cost while it runs: roughly $15 to $20 a month, almost all of it the server. `terraform destroy`
 stops every charge.
 
@@ -46,7 +51,7 @@ stops every charge.
    ```
 
 3. **Sign the AWS CLI in.** It asks for the access key, the secret key and a region; give
-   `us-east-1`.
+   `ap-south-1` (the same region as `region` in `infra/variables.tf`).
 
    ```sh
    aws configure
@@ -62,9 +67,12 @@ The key goes straight into Parameter Store, encrypted. It never enters Terraform
 Type the command with a leading space so the shell does not keep it in its history.
 
 ```sh
- aws ssm put-parameter --region us-east-1 --name /medinfo/anthropic-api-key \
+ aws ssm put-parameter --region ap-south-1 --name /medinfo/anthropic-api-key \
    --type SecureString --value "sk-ant-..."
 ```
+
+The region must be the one the server runs in, because the server reads the key from its
+own region.
 
 ## Step 2: say what to build
 
@@ -132,6 +140,9 @@ A new AWS account's SES is in a "sandbox": it only sends to addresses you verifi
 this point the owner sign-in works (codes go to `owner_email`), but a visitor's code would
 not be delivered.
 
+The sandbox is per region, so first set the region selector at the top right of the console
+to the region the server runs in (Mumbai by default).
+
 In the console open **Amazon SES → Account dashboard → Request production access**. Choose
 "Transactional", give the site address, and describe the use plainly: one-time verification
 codes and access notifications for a demo, a few dozen emails a day, only to people who typed
@@ -140,7 +151,7 @@ their own address. Approval usually takes about a day.
 Until it is granted, verify a specific visitor's address by hand so they can receive mail:
 
 ```sh
-aws sesv2 create-email-identity --region us-east-1 --email-identity someone@example.com
+aws sesv2 create-email-identity --region ap-south-1 --email-identity someone@example.com
 ```
 
 They get an AWS email with a link to click first.

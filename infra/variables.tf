@@ -7,14 +7,9 @@ variable "project" {
 }
 
 variable "region" {
-  description = "AWS region. CloudFront certificates must be in us-east-1."
+  description = "AWS region for the server, storage, secrets and email. The default is Mumbai. Only the CloudFront certificate lives elsewhere (us-east-1), which versions.tf takes care of."
   type        = string
-  default     = "us-east-1"
-
-  validation {
-    condition     = var.region == "us-east-1"
-    error_message = "This configuration keeps everything in us-east-1, where CloudFront certificates must live."
-  }
+  default     = "ap-south-1"
 }
 
 variable "site_domain" {

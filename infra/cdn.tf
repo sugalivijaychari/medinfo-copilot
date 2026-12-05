@@ -1,7 +1,9 @@
 # The front door: CloudFront serves the interface from S3 and passes /api/* to the server,
 # all under one HTTPS address.
 
+# CloudFront only accepts certificates issued in us-east-1, so these two use that provider.
 resource "aws_acm_certificate" "site" {
+  provider          = aws.us_east_1
   domain_name       = var.site_domain
   validation_method = "DNS"
 
@@ -12,6 +14,7 @@ resource "aws_acm_certificate" "site" {
 
 # Waits until the certificate's DNS record has been seen by AWS.
 resource "aws_acm_certificate_validation" "site" {
+  provider        = aws.us_east_1
   certificate_arn = aws_acm_certificate.site.arn
 }
 
@@ -40,7 +43,7 @@ resource "aws_cloudfront_distribution" "site" {
   comment             = "${var.project}: interface and API"
   aliases             = [var.site_domain]
   default_root_object = "index.html"
-  price_class         = "PriceClass_100" # North America and Europe edge locations: the cheapest tier
+  price_class         = "PriceClass_200" # adds edge locations in India and the rest of Asia to North America and Europe
   http_version        = "http2and3"
 
   origin {
