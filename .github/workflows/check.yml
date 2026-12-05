@@ -52,6 +52,11 @@ jobs:
 
       # The tests use no network and no API key: search runs on BM25 alone and the two calls
       # to Claude are replaced by a scripted stand-in inside tests/.
+      # The scripts need the API key or the network, so they are not run here; this at least
+      # proves each one is valid Python.
+      - name: Scripts compile
+        run: python -m compileall -q scripts
+
       - name: Tests and docstring examples
         run: python -m pytest tests -q --doctest-modules app
 

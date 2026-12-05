@@ -19,6 +19,7 @@ command="$1"
 shift
 cd backend
 if [ "$command" = "test" ]; then
+  "$python" -m compileall -q scripts  # the scripts are not run by the tests; prove they parse
   exec "$python" -m pytest tests -q --doctest-modules app "$@"
 fi
 if [ ! -f "scripts/$command.py" ]; then
