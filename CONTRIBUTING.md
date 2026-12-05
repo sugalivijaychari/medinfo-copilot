@@ -84,9 +84,9 @@ The standard library first. A new package needs a reason, goes in `requirements.
 ## Before opening a pull request
 
 ```sh
-cd backend && python -m pytest tests -q --doctest-modules app
-cd frontend && npm run build
+./run.sh test
+(cd frontend && npm run build)
 ```
 
 Both must pass. A change to prompts, retrieval or label parsing also says in the pull
-request what `python scripts/eval.py` showed before and after.
+request what `./run.sh eval` showed before and after.
