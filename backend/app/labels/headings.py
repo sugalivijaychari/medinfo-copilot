@@ -44,6 +44,9 @@ MAJOR_HEADING = re.compile(r"^(\d{1,2})\s+([A-Z][A-Z0-9 ,/&\-():']{3,})$")
 SUBSECTION_HEADING = re.compile(r"^(\d{1,2})\.(\d{1,2})\s+([A-Z].{2,140})$")
 # A line that is only a section number: "2" or "2.1".
 SECTION_NUMBER_ALONE = re.compile(r"^\d{1,2}(\.\d{1,2})?$")
+# Some labels typeset a subsection number with thin spaces around the dot, which read as
+# "2 . 1" once whitespace is normalised. Only at the start of a line, where headings are.
+SPACED_SECTION_NUMBER = re.compile(r"^(\d{1,2}) \. (\d{1,2})(?= |$)")
 
 LETTERS_THAT_MUST_MATCH_THE_REAL_TITLE = 6
 LONGEST_SUBSECTION_TITLE_IN_WORDS = 18
@@ -103,12 +106,38 @@ def heading_at(line: str, current: Section) -> Heading | None:
     return None
 
 
+def close_up_section_number(line: str) -> str:
+    """A subsection number written with spaces around its dot, written without them.
+
+    >>> close_up_section_number("2 . 1 Recommended Dosage")
+    '2.1 Recommended Dosage'
+    >>> close_up_section_number("Take 2 . 5 mg")
+    'Take 2 . 5 mg'
+    """
+    return SPACED_SECTION_NUMBER.sub(r"\1.\2", line)
+
+
+def is_title_for(number: str, first_line: str) -> bool:
+    """Whether a line could be the title that belongs to a section number standing alone.
+
+    A whole-number section must be followed by its real title, which keeps a page number
+    from being glued onto whatever text shares its line. A subsection title only has to
+    start with a capital letter.
+    """
+    if "." in number:
+        return first_line[:1].isupper()
+    return major_heading(f"{number} {first_line}", 0) is not None
+
+
 def join_split_headings(lines: list[str]) -> list[str]:
     """Rejoin headings typeset as number, tab, title, which read as separate lines.
 
     >>> join_split_headings(["2.1", "Recommended Dosage", "Take one tablet."])
     ['2.1 Recommended Dosage', 'Take one tablet.']
+    >>> join_split_headings(["2 . 1", "Recommended Dosage"])
+    ['2.1 Recommended Dosage']
     """
+    lines = [close_up_section_number(line) for line in lines]
     joined: list[str] = []
     position = 0
     while position < len(lines):

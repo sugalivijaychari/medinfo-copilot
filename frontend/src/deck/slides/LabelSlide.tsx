@@ -1,4 +1,5 @@
 // Slide 3: the one piece of domain knowledge everything else rests on.
+import { LIBRARY } from "../facts";
 import { Card, Points, Slide } from "../parts";
 
 const SECTIONS = [
@@ -26,7 +27,7 @@ export function LabelSlide() {
               <>Written by the manufacturer and approved by the FDA. It is the legal limit of what the company may claim.</>,
               <>Always the same 17 numbered sections, so software can rely on the structure instead of guessing.</>,
               <><b>On-label</b>: a use listed in section 1. <b>Off-label</b>: any other use.</>,
-              <>Long and dense: the six labels in this demo are <b>137 pages</b>, cut into <b>865 searchable passages</b>.</>,
+              <>Long and dense: the {LIBRARY.labels} labels in this demo are <b>{LIBRARY.pages} pages</b>, cut into <b>{LIBRARY.passages} searchable passages</b>.</>,
             ]}
           />
         </div>

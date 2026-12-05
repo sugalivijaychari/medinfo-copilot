@@ -46,3 +46,40 @@ def test_citation_range_maps_to_page_and_rectangles(sample_pdf):
     assert page == chunk.first_page and len(rectangles) == 1
     highlight = locate.find_quote(sample_pdf, page, chunk.text[:120])
     assert highlight.rectangles and highlight.width == 612 and not highlight.partial
+
+
+def test_a_number_in_its_own_block_is_given_back_to_its_title():
+    from app.labels.blocks import attach_stray_numbers
+    from app.labels.model import TextBlock
+
+    # As one real label emits it: the number, then the boxed warning from higher up the
+    # page, then the title that shares the number's line.
+    page = [
+        TextBlock(2, (36, 237, 42, 247), ["1"]),
+        TextBlock(2, (46, 56, 560, 200), ["WARNING: SEVERE EXACERBATIONS", "Text of the warning."]),
+        TextBlock(2, (36, 237, 290, 284), ["INDICATIONS AND USAGE", "The product is indicated for an example."]),
+    ]
+    joined = attach_stray_numbers(page)
+    assert [block.lines[0] for block in joined] == ["WARNING: SEVERE EXACERBATIONS", "1 INDICATIONS AND USAGE"]
+    assert joined[1].lines[1] == "The product is indicated for an example."
+
+
+def test_a_page_number_is_not_glued_to_the_text_beside_it():
+    from app.labels.blocks import attach_stray_numbers
+    from app.labels.model import TextBlock
+
+    page = [
+        TextBlock(5, (300, 750, 310, 760), ["12"]),
+        TextBlock(5, (36, 750, 200, 760), ["EXAMPLE (examplinib) tablets"]),
+        TextBlock(5, (36, 400, 60, 410), ["2.1"]),
+        TextBlock(5, (70, 400, 300, 410), ["Timing of Administration"]),
+    ]
+    joined = attach_stray_numbers(page)
+    assert [block.lines for block in joined] == [
+        ["12"], ["EXAMPLE (examplinib) tablets"], ["2.1 Timing of Administration"]]
+
+
+def test_a_subsection_number_with_spaces_around_its_dot_is_a_heading():
+    lines = join_split_headings(["2 . 1", "Recommended Dosage", "Take 2 . 5 mg once daily."])
+    assert lines == ["2.1 Recommended Dosage", "Take 2 . 5 mg once daily."]
+    assert subsection_heading(lines[0], 2).number == "2.1"

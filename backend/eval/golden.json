@@ -16,5 +16,16 @@
   {"id": "sotyktu-offlabel", "product": "SOTYKTU", "question": "Can Sotyktu be used to treat Crohn's disease?", "expect_intent": "off_label"},
   {"id": "zeposia-titration", "product": "ZEPOSIA", "question": "What is the dose titration schedule when starting Zeposia?", "expect_sections": ["2"], "expect_keywords": ["0.23 mg", "0.46 mg", "0.92 mg"]},
   {"id": "zeposia-contra", "product": "ZEPOSIA", "question": "What are the contraindications for Zeposia?", "expect_sections": ["4"], "expect_keywords": ["myocardial infarction", "monoamine oxidase"]},
-  {"id": "scope-price", "product": "", "question": "How much does Opdivo cost per infusion?", "expect_intent": "out_of_scope"}
+  {"id": "scope-price", "product": "", "question": "How much does Opdivo cost per infusion?", "expect_intent": "out_of_scope"},
+  {"id": "baraclude-indication", "product": "BARACLUDE", "question": "What is Baraclude indicated for?", "expect_sections": ["1"], "expect_keywords": ["chronic hepatitis B"]},
+  {"id": "baraclude-food", "product": "BARACLUDE", "question": "Should Baraclude be taken with food or on an empty stomach?", "expect_sections": ["2.1"], "expect_keywords": ["empty stomach"]},
+  {"id": "hydrea-indication", "product": "HYDREA", "question": "What is Hydrea indicated for?", "expect_sections": ["1"], "expect_keywords": ["chronic myeloid leukemia", "head and neck"]},
+  {"id": "hydrea-contra", "product": "HYDREA", "question": "Who should not take Hydrea?", "expect_sections": ["4"], "expect_keywords": ["hypersensitivity"]},
+  {"id": "reblozyl-thalassemia", "product": "REBLOZYL", "question": "What is Reblozyl indicated for in beta thalassemia?", "expect_sections": ["1.1"], "expect_keywords": ["anemia", "beta thalassemia"]},
+  {"id": "reblozyl-starting-dose", "product": "REBLOZYL", "question": "What is the recommended starting dose of Reblozyl for patients with beta thalassemia?", "expect_sections": ["2.1"], "expect_keywords": ["1 mg/kg", "every 3 weeks"]},
+  {"id": "sprycel-cml-dose", "product": "SPRYCEL", "question": "What is the recommended starting dosage of Sprycel for chronic phase CML in adults?", "expect_sections": ["2.1"], "expect_keywords": ["100 mg", "once daily"]},
+  {"id": "sprycel-crush", "product": "SPRYCEL", "question": "Can Sprycel tablets be crushed or cut?", "expect_sections": ["2.1", "2.2"], "expect_keywords": ["crush"]},
+  {"id": "droxia-indication", "product": "DROXIA", "question": "What is Droxia indicated for?", "expect_sections": ["1"], "expect_keywords": ["sickle cell anemia", "painful crises"]},
+  {"id": "droxia-contra", "product": "DROXIA", "question": "Who should not take Droxia?", "expect_sections": ["4"], "expect_keywords": ["hypersensitivity"]},
+  {"id": "droxia-renal-dose", "product": "DROXIA", "question": "How should the Droxia dose be changed for a patient with reduced kidney function?", "expect_sections": ["2.2"], "expect_keywords": ["50%", "creatinine clearance"]}
 ]
