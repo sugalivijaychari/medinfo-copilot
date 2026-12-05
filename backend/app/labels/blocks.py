@@ -8,13 +8,15 @@ from dataclasses import dataclass
 
 import pymupdf
 
-from .headings import BODY_MARKER, CONTENTS_MARKER, join_split_headings, major_heading
+from .headings import (BODY_MARKER, CONTENTS_MARKER, SECTION_NUMBER_ALONE, is_title_for,
+                       join_split_headings, major_heading)
 from .model import TextBlock
 from .text import EXTRACTION_FLAGS, normalize
 
 # Lines that are page furniture: FDA reference stamps, bare page numbers, "Page 3 of 40".
 PAGE_FURNITURE = re.compile(r"^(Reference ID:\s*\d+|\d{1,3}|Page \d+ of \d+)$", re.IGNORECASE)
 TEXT_BLOCK = 0  # PyMuPDF's block type for text (1 is an image)
+POINTS_APART_ON_THE_SAME_LINE = 3  # two blocks whose tops differ by less than this share a line
 BLOCKS_READ_FOR_NAMES_WITHOUT_STRUCTURE = 60
 CHARACTERS_KEPT_FOR_NAME_DETECTION = 20000
 
@@ -26,17 +28,52 @@ class LabelText:
     structured: bool  # False when no PLR layout was found and the whole file is the body
 
 
+def attach_stray_numbers(page_blocks: list[TextBlock]) -> list[TextBlock]:
+    """Give a section number that sits in a block of its own back to its title.
+
+    Some labels emit a heading's number and its title as two blocks on the same line of
+    the page, with other text between them in the file. The number is joined to the block
+    that starts on its line, which keeps that block's place in the reading order.
+    """
+    attached: dict[int, str] = {}  # index of the title block -> the number that goes before it
+    strays: set[int] = set()
+    for index, block in enumerate(page_blocks):
+        if len(block.lines) != 1 or not SECTION_NUMBER_ALONE.match(block.lines[0]):
+            continue
+        number = block.lines[0]
+        for other_index, other in enumerate(page_blocks):
+            same_line = abs(other.rectangle[1] - block.rectangle[1]) <= POINTS_APART_ON_THE_SAME_LINE
+            if other_index != index and same_line and is_title_for(number, other.lines[0]):
+                attached[other_index] = number
+                strays.add(index)
+                break
+    joined = []
+    for index, block in enumerate(page_blocks):
+        if index in strays:
+            continue
+        if index in attached:
+            first_line = f"{attached[index]} {block.lines[0]}"
+            block = TextBlock(block.page, block.rectangle, [first_line, *block.lines[1:]])
+        joined.append(block)
+    return joined
+
+
 def read_text_blocks(document: pymupdf.Document) -> list[TextBlock]:
     """Every text block of the PDF in reading order, cleaned of page furniture."""
     blocks: list[TextBlock] = []
     for page_index, page in enumerate(document):
+        page_blocks: list[TextBlock] = []
         for x0, y0, x1, y1, text, _number, block_type in page.get_text("blocks", flags=EXTRACTION_FLAGS):
             if block_type != TEXT_BLOCK:
                 continue
             lines = join_split_headings([normalize(line) for line in text.splitlines()])
-            lines = [line for line in lines if line and not PAGE_FURNITURE.match(line)]
+            lines = [line for line in lines if line]
             if lines:
-                blocks.append(TextBlock(page_index + 1, (x0, y0, x1, y1), lines))
+                page_blocks.append(TextBlock(page_index + 1, (x0, y0, x1, y1), lines))
+        for block in attach_stray_numbers(page_blocks):
+            lines = [line for line in block.lines if not PAGE_FURNITURE.match(line)]
+            if lines:
+                blocks.append(TextBlock(block.page, block.rectangle, lines))
     return blocks
 
 
