@@ -81,3 +81,48 @@ jobs:
 
       - name: Type-check and build
         run: npm run build
+
+  # Proves the API image builds, embedding model included, exactly as deploy.sh builds it.
+  image:
+    name: API image builds
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build the image
+        run: docker build --tag medinfo-api backend
+
+      # Start it with throwaway settings and wait for the health route to answer.
+      - name: The container starts and answers
+        run: |
+          docker run --detach --name medinfo --publish 8000:8000 \
+            --env MEDINFO_OWNER_EMAIL=owner@example.test --env MEDINFO_SECRET_KEY=only-for-this-check \
+            --env MEDINFO_EMAIL_DELIVERY=log medinfo-api
+          for attempt in $(seq 1 30); do
+            if curl --silent --fail http://localhost:8000/api/health; then exit 0; fi
+            sleep 2
+          done
+          docker logs medinfo
+          exit 1
+
+  # Terraform is checked without an AWS account: formatting, and that every reference resolves.
+  infrastructure:
+    name: Terraform is valid
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: infra
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: hashicorp/setup-terraform@v3
+
+      - name: Formatting
+        run: terraform fmt -check -diff
+
+      - name: Validate
+        run: |
+          terraform init -backend=false -input=false
+          terraform validate

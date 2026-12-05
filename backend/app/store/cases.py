@@ -31,9 +31,12 @@ def get_case(case_id: str) -> dict[str, Any] | None:
     return row_as_dict(row) if row else None
 
 
-def list_cases() -> list[dict[str, Any]]:
+def list_cases(conversation_prefix: str = "") -> list[dict[str, Any]]:
+    """Cases of conversations whose id starts with the prefix; every case if it is empty."""
     with connect() as connection:
-        rows = connection.execute("SELECT * FROM cases ORDER BY created_at DESC, id DESC").fetchall()
+        rows = connection.execute(
+            "SELECT * FROM cases WHERE conversation_id LIKE ? ORDER BY created_at DESC, id DESC",
+            (conversation_prefix + "%",)).fetchall()
     return [row_as_dict(row) for row in rows]
 
 

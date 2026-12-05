@@ -78,7 +78,7 @@ export function useChat(audience: Audience, onTurnFinished: () => void) {
       const request = { message: question, history, audience, conversation_id: conversation.current };
       await streamChat(request, (event) => change((message) => applyEvent(message, event)));
     } catch (error) {
-      change((message) => ({ ...message, error: `Could not reach the MedInfo API. ${(error as Error).message}` }));
+      change((message) => ({ ...message, error: (error as Error).message }));
     } finally {
       change((message) => ({ ...message, stage: "done" }));
       setBusy(false);

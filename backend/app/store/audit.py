@@ -21,9 +21,12 @@ def add_entry(entry: dict[str, Any]) -> int:
         return int(cursor.lastrowid or 0)
 
 
-def list_entries(limit: int = 100) -> list[dict[str, Any]]:
+def list_entries(limit: int = 100, conversation_prefix: str = "") -> list[dict[str, Any]]:
+    """The newest entries of conversations whose id starts with the prefix; all if it is empty."""
     with connect() as connection:
-        rows = connection.execute("SELECT * FROM audit ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+        rows = connection.execute(
+            "SELECT * FROM audit WHERE conversation_id LIKE ? ORDER BY id DESC LIMIT ?",
+            (conversation_prefix + "%", limit)).fetchall()
     return [row_as_dict(row) for row in rows]
 
 

@@ -2,7 +2,7 @@
 import tempfile
 from pathlib import Path
 
-from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
 from starlette.concurrency import run_in_threadpool
 
@@ -10,8 +10,10 @@ from .. import config, library
 from ..labels import locate
 from ..labels.parse import UnreadablePdf
 from ..store import documents
+from .guards import owner, visitor_with_access
 
-router = APIRouter(prefix="/api/documents")
+# Reading and adding labels needs open access; removing one is the owner's alone.
+router = APIRouter(prefix="/api/documents", dependencies=[Depends(visitor_with_access)])
 PDF_SIGNATURE = b"%PDF"
 BYTES_PER_MEGABYTE = 1024 * 1024
 
@@ -52,7 +54,7 @@ def _stored_pdf(document_id: str) -> Path:
     return path
 
 
-@router.delete("/{document_id}")
+@router.delete("/{document_id}", dependencies=[Depends(owner)])
 def delete_document(document_id: str):
     _stored_pdf(document_id)
     library.remove_label(document_id)

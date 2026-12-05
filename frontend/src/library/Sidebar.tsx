@@ -1,5 +1,5 @@
 // The left column: navigation, the label library and the connection status.
-import type { DocumentInfo, Health } from "../types";
+import type { AccessState, DocumentInfo, Health } from "../types";
 
 export type View = "chat" | "cases" | "audit";
 
@@ -21,6 +21,8 @@ export function Sidebar({
   onUpload,
   onOpen,
   onRemove,
+  visitor,
+  onSignOut,
 }: {
   view: View;
   onView: (view: View) => void;
@@ -33,6 +35,8 @@ export function Sidebar({
   onUpload: () => void;
   onOpen: (document: DocumentInfo) => void;
   onRemove: (document: DocumentInfo) => void;
+  visitor: AccessState;
+  onSignOut: () => void;
 }) {
   return (
     <aside className="flex w-[272px] shrink-0 flex-col bg-ink text-white">
@@ -88,11 +92,17 @@ export function Sidebar({
           </p>
         )}
         {documents.map((document) => (
-          <LabelEntry key={document.id} document={document} onOpen={onOpen} onRemove={onRemove} />
+          <LabelEntry
+            key={document.id}
+            document={document}
+            onOpen={onOpen}
+            onRemove={visitor.is_owner ? onRemove : undefined}
+          />
         ))}
       </div>
 
       <div className="border-t border-white/10 px-5 py-3 text-[11px] leading-relaxed text-slate-400">
+        <VisitorStatus visitor={visitor} onSignOut={onSignOut} />
         <ConnectionStatus health={health} unreachable={unreachable} />
       </div>
     </aside>
@@ -106,7 +116,7 @@ function LabelEntry({
 }: {
   document: DocumentInfo;
   onOpen: (document: DocumentInfo) => void;
-  onRemove: (document: DocumentInfo) => void;
+  onRemove?: (document: DocumentInfo) => void; // only the owner may remove a label
 }) {
   return (
     <div className="group rounded-lg px-3 py-2 hover:bg-white/6">
@@ -118,13 +128,15 @@ function LabelEntry({
         >
           {document.brand}
         </button>
-        <button
-          onClick={() => onRemove(document)}
-          className="hidden cursor-pointer text-xs text-slate-400 hover:text-red-300 group-hover:block"
-          title="Remove label"
-        >
-          ✕
-        </button>
+        {onRemove && (
+          <button
+            onClick={() => onRemove(document)}
+            className="hidden cursor-pointer text-xs text-slate-400 hover:text-red-300 group-hover:block"
+            title="Remove label"
+          >
+            ✕
+          </button>
+        )}
       </div>
       <div className="truncate text-[11px] text-slate-400">
         {document.generic || document.filename} · {document.pages} pp · {document.chunk_count} passages
@@ -148,5 +160,23 @@ function ConnectionStatus({ health, unreachable }: { health: Health | null; unre
       </div>
       <div>Retrieval: {health.retriever === "hybrid" ? "BM25 + embeddings" : "BM25"}</div>
     </>
+  );
+}
+
+function VisitorStatus({ visitor, onSignOut }: { visitor: AccessState; onSignOut: () => void }) {
+  const ends = visitor.access_expires_at ? new Date(visitor.access_expires_at) : null;
+  const allowance = visitor.is_owner
+    ? "Owner · no question limit"
+    : `${visitor.questions_left} questions left · until ${ends?.toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })}`;
+  return (
+    <div className="mb-2 border-b border-white/10 pb-2">
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="truncate text-slate-200">{visitor.first_name}</span>
+        <button onClick={onSignOut} className="cursor-pointer text-slate-400 hover:text-white">
+          Sign out
+        </button>
+      </div>
+      <div>{allowance}</div>
+    </div>
   );
 }

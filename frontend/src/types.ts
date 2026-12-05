@@ -179,3 +179,20 @@ export interface ViewerTarget {
   chunkId?: number;
   blockRects?: number[][];
 }
+
+// Where this browser stands in the access flow. "none" means nobody has asked from it yet.
+export interface AccessState {
+  status: "none" | "unverified" | "pending" | "approved" | "declined" | "expired";
+  first_name?: string;
+  email?: string;
+  is_owner?: boolean;
+  access_expires_at?: string | null;
+  questions_left?: number | null; // null for the owner, who has no limit
+}
+
+export interface AccessForm {
+  first_name: string;
+  last_name: string;
+  email: string;
+  company: string;
+}

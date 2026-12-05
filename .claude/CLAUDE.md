@@ -28,6 +28,11 @@ Read both before changing code.
 - **Private material stays out of git**: API keys, `.env`, the database (it holds chat
   questions and cases), downloaded label PDFs, and anything about a real patient. Demo and
   test messages use invented people only.
+- **Secrets never enter git or Terraform variables.** The Anthropic key lives in SSM Parameter
+  Store, put there by hand. `infra/terraform.tfvars` and the state files stay local. My email
+  address is a setting, never written in code or docs.
+- **Access is checked on the server.** Every route except the landing page's own needs open
+  access (`backend/app/api/guards.py`); hiding a button in the interface is never the check.
 - **Brand-neutral.** No manufacturer logos, colours or names in the interface.
 
 ## Kinds of work
@@ -49,5 +54,6 @@ Bash scripts in the repository root (Git Bash on Windows). No PowerShell scripts
 ./run.sh fetch_labels [name ...]  # download public labels and index them
 ./run.sh eval [id-part ...]       # golden questions through Claude (spends tokens)
 ./run.sh reset_demo               # clear cases and the audit trail before a demo
+./deploy.sh [api|site|labels|logs]  # release to AWS (docs/aws-deployment.md)
 (cd frontend && npm run build)    # type-check and build the interface
 ```
