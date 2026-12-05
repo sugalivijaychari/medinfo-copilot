@@ -4,8 +4,8 @@
     python scripts/fetch_labels.py eliquis camzyos  # some of them
     python scripts/fetch_labels.py --no-ingest      # download only
 
-These are the public PDFs linked from each product's website. They are saved in
-backend/data/labels/. Labels are revised often: run this again before a demo.
+These are the public PDFs linked from each product's website. They are saved in the
+application's data folder, under labels/. Labels are revised often: run this again before a demo.
 """
 import sys
 import time
@@ -17,6 +17,8 @@ sys.path.insert(0, str(BACKEND_DIRECTORY))
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # Windows consoles default to cp1252
 
+from app import config  # noqa: E402
+
 LABEL_ADDRESSES = {
     "eliquis": "https://packageinserts.bms.com/pi/pi_eliquis.pdf",
     "opdivo": "https://packageinserts.bms.com/pi/pi_opdivo.pdf",
@@ -25,7 +27,9 @@ LABEL_ADDRESSES = {
     "sotyktu": "https://packageinserts.bms.com/pi/pi_sotyktu.pdf",
     "zeposia": "https://packageinserts.bms.com/pi/pi_zeposia.pdf",
 }
-DOWNLOAD_DIRECTORY = BACKEND_DIRECTORY / "data" / "labels"
+# Inside the data folder, wherever that is: backend/data on a laptop, the mounted disk on
+# the server, where the code's own folder is read-only.
+DOWNLOAD_DIRECTORY = config.DATA_DIRECTORY / "labels"
 PDF_SIGNATURE = b"%PDF"
 BYTES_PER_MEGABYTE = 1_048_576
 SECONDS_BEFORE_GIVING_UP = 60
@@ -45,7 +49,7 @@ def download(name: str, address: str) -> Path | None:
         return None
     target = DOWNLOAD_DIRECTORY / f"pi_{name}.pdf"
     target.write_bytes(data)
-    print(f"  {name}: {len(data) / BYTES_PER_MEGABYTE:.1f} MB -> {target.relative_to(BACKEND_DIRECTORY)}")
+    print(f"  {name}: {len(data) / BYTES_PER_MEGABYTE:.1f} MB -> {target}")
     return target
 
 
