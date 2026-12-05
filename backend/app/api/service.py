@@ -1,12 +1,14 @@
-"""Routes about the service itself: whether it is up and how it is set up."""
+"""Routes about the service itself: whether it is up, and what it has done so far."""
 from typing import Literal
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
-from .. import config
+from .. import config, overview
+from ..access.model import AccessRequest
 from ..retrieval.index import index
-from ..store import documents
+from ..store import audit, cases, documents
+from .guards import NEEDS_ACCESS, conversation_prefix, visitor_with_access
 
 router = APIRouter(prefix="/api", tags=["Service"])
 
@@ -42,3 +44,16 @@ def read_health():
         "documents": len(documents.list_documents()),
         "chunks": len(index.passages),
     }
+
+
+@router.get("/overview", summary="Summarise the activity", response_model=overview.Overview,
+            response_description="The counts, for the caller's own conversations or for everyone's.",
+            responses=NEEDS_ACCESS)
+def read_overview(visitor: AccessRequest = Depends(visitor_with_access)):
+    """The numbers behind the overview screen: how many messages were asked and what became of
+    each, the review queue by kind and status, and the size of the label library. A visitor's
+    numbers cover their own conversations; the owner's cover everyone's.
+    """
+    prefix = conversation_prefix(visitor)
+    return overview.summarise(audit.list_for_counting(prefix), cases.list_cases(prefix),
+                              documents.list_documents(), sees_everyone=visitor.is_owner)

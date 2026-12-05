@@ -3,14 +3,14 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import TypeAdapter
 
-from app import config, pipeline, routing
+from app import config, overview, pipeline, routing
 from app.access import mail
 from app.api import reference
 from app.api.schemas.stream import ChatEvent
 from app.assistant import answer
 from app.main import app
-from app.store import audit, cases
-from test_access import ask_and_verify
+from app.store import audit, cases, documents
+from test_access import approve, ask_and_verify, outbox  # noqa: F401  (outbox is a fixture)
 from test_pipeline import run_turn, scripted_claude  # noqa: F401  (scripted_claude is a fixture)
 from test_routing import NO_EVENT, triage
 
@@ -102,3 +102,35 @@ def test_the_queue_and_the_audit_trail_are_sent_as_they_are_stored(owner, script
     assert owner.get("/api/cases").json() == cases.list_cases()
     stored = [{**entry, "triage": entry["triage"] or None} for entry in audit.list_entries(EVERY_ENTRY)]
     assert owner.get(f"/api/audit?limit={EVERY_ENTRY}").json() == stored
+
+
+def test_the_overview_counts_the_owners_view_and_a_visitors_own(owner, outbox):
+    numbers = owner.get("/api/overview").json()
+    assert numbers["scope"] == "everyone"
+    assert numbers["activity"]["turns"] == len(audit.list_entries(EVERY_ENTRY)) > 0
+    assert sum(count["turns"] for count in numbers["activity"]["outcomes"]) == numbers["activity"]["turns"]
+    in_the_queue = sum(row[status] for row in numbers["queue"] for status in overview.CASE_STATUSES)
+    assert in_the_queue == len(cases.list_cases()) > 0
+    assert numbers["library"]["labels"] == len(documents.list_documents())
+
+    visitor = TestClient(app)
+    ask_and_verify(visitor, outbox, "overview@example.test")
+    approve(visitor, outbox)
+    own = visitor.get("/api/overview").json()
+    assert own["scope"] == "own" and own["activity"]["turns"] == 0 and own["library"] == numbers["library"]
+    assert all(row[status] == 0 for row in own["queue"] for status in overview.CASE_STATUSES)
+
+
+def test_a_failed_turn_is_counted_apart_and_left_out_of_the_median():
+    def entry(**changes) -> dict:
+        return {"ts": "2026-12-06T09:00:00+00:00", "triage": {"intent": "label_question"},
+                "citations": [{"n": 1}], "stop_reason": "end_turn", "latency_ms": 4000,
+                "input_tokens": 10, "output_tokens": 5} | changes
+
+    activity = overview.summarise_activity([
+        entry(), entry(latency_ms=6000, citations=[]),
+        entry(stop_reason="error", triage={}, latency_ms=90000, ts="2026-12-06T10:00:00+00:00")])
+    counted = {count.outcome: count.turns for count in activity.outcomes}
+    assert counted == {"label_question": 2, "off_label": 0, "out_of_scope": 0, "chitchat": 0, "failed": 1}
+    assert activity.answered_with_citations == 1 and activity.median_seconds == 5.0
+    assert activity.last_turn_at == "2026-12-06T10:00:00+00:00" and activity.input_tokens == 30

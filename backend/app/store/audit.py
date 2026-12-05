@@ -6,6 +6,7 @@ from .connection import JSON_COLUMNS, connect, row_as_dict, timestamp
 
 ENTRY_COLUMNS = ["conversation_id", "audience", "question", "triage", "retrieved", "answer", "citations",
                  "case_ids", "model", "stop_reason", "latency_ms", "input_tokens", "output_tokens"]
+COUNTED_COLUMNS = "ts, triage, citations, stop_reason, latency_ms, input_tokens, output_tokens"
 
 
 def add_entry(entry: dict[str, Any]) -> int:
@@ -27,6 +28,15 @@ def list_entries(limit: int = 100, conversation_prefix: str = "") -> list[dict[s
         rows = connection.execute(
             "SELECT * FROM audit WHERE conversation_id LIKE ? ORDER BY id DESC LIMIT ?",
             (conversation_prefix + "%", limit)).fetchall()
+    return [row_as_dict(row) for row in rows]
+
+
+def list_for_counting(conversation_prefix: str = "") -> list[dict[str, Any]]:
+    """Every entry, oldest first, without its long text columns: enough to count what happened."""
+    with connect() as connection:
+        rows = connection.execute(
+            f"SELECT {COUNTED_COLUMNS} FROM audit WHERE conversation_id LIKE ? ORDER BY id",
+            (conversation_prefix + "%",)).fetchall()
     return [row_as_dict(row) for row in rows]
 
 
