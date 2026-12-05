@@ -45,3 +45,9 @@ variable "use_cloudfront" {
   type        = bool
   default     = true
 }
+
+variable "server_serves_site" {
+  description = "Whether the server also answers visitors itself: its own HTTPS certificate, ports 80 and 443 open, the built interface on its disk. Left unset it follows use_cloudfront (on when CloudFront is off, off when it is on). Set it to true together with use_cloudfront = true to bring CloudFront up beside a server that is already serving. DNS can then be moved to CloudFront, and back, without replacing the server."
+  type        = bool
+  default     = null
+}

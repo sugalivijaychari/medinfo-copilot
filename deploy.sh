@@ -18,6 +18,12 @@ output() { terraform -chdir=infra output -raw "$1"; }
 region=$(output region)
 instance=$(output instance_id)
 front_door=$(output front_door) # "cloudfront", or "server" while CloudFront is switched off
+# "true" when the server keeps its own copy of the interface. Infrastructure last applied
+# before this setting existed has not recorded it yet; an apply that changes nothing does.
+if ! server_serves_site=$(output server_serves_site 2>/dev/null); then
+  echo "Run 'terraform -chdir=infra apply' once first: it records a setting this script reads." >&2
+  exit 1
+fi
 
 SECONDS_BETWEEN_CHECKS=5
 CHECKS_BEFORE_GIVING_UP=240 # 20 minutes: indexing the labels on a small server takes a few
@@ -69,11 +75,13 @@ release_site() {
     --cache-control "public,max-age=31536000,immutable"
   # index.html names those files, so it must always be fetched fresh.
   aws s3 cp frontend/dist/index.html "s3://$bucket/index.html" --cache-control "no-cache"
+  # Both can apply at once, while DNS is being moved from the server to CloudFront or back.
   if [ "$front_door" = "cloudfront" ]; then
     aws cloudfront create-invalidation --distribution-id "$(output distribution_id)" \
       --paths "/index.html" "/" --query Invalidation.Status --output text
-  else
-    # Without CloudFront the server keeps its own copy of the interface: have it fetch this one.
+  fi
+  if [ "$server_serves_site" = "true" ]; then
+    # The server keeps its own copy of the interface: have it fetch this one.
     # --exact-timestamps matters. By default a download skips a file whose size has not
     # changed, and a new index.html is the same size as the old one (only the fingerprints
     # in it differ). The server then kept the old page, which named files just deleted.

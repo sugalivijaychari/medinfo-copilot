@@ -206,11 +206,52 @@ its own. The interface is still released to the S3 bucket; the server copies it 
    DNS host. The certificate is issued a minute or two after the record is visible.
 4. Release the code and the labels as in step 5 (`./deploy.sh`, then `./deploy.sh labels`).
 
-**Switching back** once AWS has verified the account: remove the line (or set it to `true`),
-apply, replace the `A` record with the `CNAME` that `dns_record_for_the_site` then prints,
-and release again. Changing this setting in either direction replaces the server, and the
-new server's disk starts empty: the labels are fetched again with `./deploy.sh labels`, and
-access requests, chats and cases recorded so far are gone. Switch when nobody is using it.
+### Moving to CloudFront once AWS has verified the account
+
+Turning `use_cloudfront` back on by itself replaces the server, and the new server's disk
+starts empty: labels, access requests, chats and cases are gone, and the site is down while
+it happens. The move below avoids that. CloudFront is brought up beside the server that is
+already serving, tested, and only then given the traffic. The way back is one DNS record.
+
+1. In `infra/terraform.tfvars`, turn CloudFront on and keep the server serving:
+
+   ```
+   use_cloudfront     = true
+   server_serves_site = true
+   ```
+
+2. Apply. The plan must say **2 to add, 0 to change, 0 to destroy**: the distribution and
+   the bucket's permission. If it wants to replace `aws_instance.api`, stop and do not approve.
+
+   ```sh
+   terraform -chdir=infra apply
+   terraform -chdir=infra output dns_record_for_the_site
+   ```
+
+3. Test CloudFront before any visitor is sent to it. This connects to CloudFront but asks
+   for the site by its own name, which is exactly what a browser will do after the DNS change:
+
+   ```sh
+   curl --connect-to "::$(terraform -chdir=infra output -raw cloudfront_domain):443" \
+     https://medinfo.example.com/api/health
+   ```
+
+   The page, a sign-in and one streamed answer are worth checking the same way.
+
+4. At the DNS host, delete the `A` record for the site and add the `CNAME` printed in
+   step 2. Resolvers that still hold the old record keep reaching the server, which is still
+   serving, so nobody sees an error while the change spreads.
+
+5. To go back at any point: delete the `CNAME` and add the `A` record again.
+
+While both are on, `./deploy.sh` refreshes both: it clears CloudFront's copy of the page and
+has the server fetch the new one.
+
+**Tidying up afterwards** is optional and does replace the server: remove
+`server_serves_site` from `terraform.tfvars` and apply. The server then stops answering
+visitors itself and ports 80 and 443 close, leaving CloudFront as the only way in. Its disk
+starts empty, so run `./deploy.sh` and `./deploy.sh labels` afterwards, and do it when
+nobody is using the site.
 
 ## Day to day
 

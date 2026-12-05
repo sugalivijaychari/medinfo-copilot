@@ -8,3 +8,7 @@ owner_email = "you@example.com"
 # Only while AWS has not yet verified a new account for CloudFront: the server answers
 # visitors itself. See docs/aws-deployment.md.
 # use_cloudfront = false
+
+# While moving a serving server over to CloudFront, keep it serving too, so DNS can be
+# moved across and back without replacing it. See docs/aws-deployment.md.
+# server_serves_site = true

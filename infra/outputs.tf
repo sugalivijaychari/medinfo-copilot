@@ -10,8 +10,13 @@ output "dns_records_before_the_site_exists" {
 }
 
 output "front_door" {
-  description = "What answers visitors: cloudfront, or the server itself."
+  description = "What the site's DNS record should point at: cloudfront, or the server itself."
   value       = var.use_cloudfront ? "cloudfront" : "server"
+}
+
+output "server_serves_site" {
+  description = "Whether the server keeps its own copy of the interface, which a release must then refresh."
+  value       = local.server_serves_site
 }
 
 output "dns_record_for_the_site" {
@@ -21,6 +26,11 @@ output "dns_record_for_the_site" {
     type  = var.use_cloudfront ? "CNAME" : "A"
     value = var.use_cloudfront ? aws_cloudfront_distribution.site[0].domain_name : aws_eip.api.public_ip
   }
+}
+
+output "cloudfront_domain" {
+  description = "CloudFront's own name for the site, for testing it before DNS points there. Empty while CloudFront is off."
+  value       = var.use_cloudfront ? aws_cloudfront_distribution.site[0].domain_name : ""
 }
 
 output "image_repository" {
