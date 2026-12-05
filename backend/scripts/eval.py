@@ -75,8 +75,7 @@ async def main() -> None:
     loaded_brands = {document["brand"].upper() for document in documents.list_documents()}
     questions, skipped = questions_to_run([word.lower() for word in sys.argv[1:]], loaded_brands)
     labels = ", ".join(sorted(loaded_brands))
-    print(f"Model: {config.MODEL} | retriever: {config.RETRIEVER} | labels: {labels}
-")
+    print(f"Model: {config.MODEL} | retriever: {config.RETRIEVER} | labels: {labels}\n")
     rows = []
     for question in questions:
         result = await ask(question)

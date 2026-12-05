@@ -22,30 +22,15 @@ answer, cited text).
 
 Prerequisites: Python 3.12, Node 20+.
 
-```powershell
-# 1. Backend
-cd backend
-py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-copy .env.example .env        # then put your Anthropic API key in .env
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --port 8000
-
-# 2. Frontend (second terminal)
-cd frontend
-npm install
-npm run dev                   # http://localhost:5173
+```sh
+./setup.sh                  # once: Python environment, packages, backend/.env
+                            # then put your Anthropic API key in backend/.env
+./run.sh fetch_labels       # download six public labels (about 12 MB) and index them
+./start.sh                  # the API and the interface; Ctrl+C stops both
 ```
 
-Or, once both are installed, `.\start.ps1` from the project root opens both and the browser.
-
-Load labels:
-
-```powershell
-cd backend
-.\.venv\Scripts\python.exe scripts\fetch_labels.py           # six public labels, about 12 MB
-```
-
-…or use **+ Upload PDF** in the sidebar.
+Open http://localhost:5173. The scripts are bash: on Windows run them in Git Bash.
+Labels can also be added with **+ Upload PDF** in the sidebar.
 
 The assistant needs the API key. Without it, or when the model declines or fails, the chat
 shows an error that says why. Nothing stands in for a real answer.
@@ -82,18 +67,17 @@ shows an error that says why. Nothing stands in for a real answer.
 5. **Adverse event.** *"My father is 72 and has had nosebleeds every day since he started Eliquis two weeks ago."* Amber banner with an AE case number. Open the case: 4 minimum criteria, seriousness, "is it in the label?" check, reviewer actions.
 6. **Not in the label.** *"How much does Opdivo cost?"* It says so instead of guessing.
 7. **Show how.** "Show how this answer was produced" under any answer, then the **Audit trail** tab.
-8. **Numbers.** Show the pass rates from the last `scripts\eval.py` run (it calls Claude, so run it beforehand).
+8. **Numbers.** Show the pass rates from the last `./run.sh eval` run (it calls Claude, so run it beforehand).
 
-Before the demo: `.\.venv\Scripts\python.exe scripts\reset_demo.py` clears test cases and audit rows.
+Before the demo: `./run.sh reset_demo` clears test cases and audit rows.
 
 ## Evaluation
 
 `backend/eval/golden.json` holds questions with the label section that should be retrieved, the
 facts the answer must contain, and the expected routing. Run:
 
-```powershell
-cd backend
-.\.venv\Scripts\python.exe scripts\eval.py
+```sh
+./run.sh eval
 ```
 
 It calls Claude for every question, so it needs the API key and spends tokens.
@@ -123,6 +107,7 @@ backend/app/pipeline.py  one chat turn, streamed
 backend/app/store/       SQLite: labels, cases, audit trail
 backend/app/api/         HTTP routes
 backend/scripts/         fetch_labels, eval, reset_demo
+setup.sh start.sh run.sh install, start both halves, run a backend command
 backend/eval/            golden.json (questions)
 backend/tests/           tests; a fictional label and a scripted stand-in for Claude
 frontend/src/            chat, cases, audit, library

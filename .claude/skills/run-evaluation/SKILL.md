@@ -19,7 +19,7 @@ The request: $ARGUMENTS
 
 ## Steps
 
-1. From `backend/`: `python scripts/eval.py $ARGUMENTS`.
+1. From the repository root: `./run.sh eval $ARGUMENTS`.
 2. Read `eval/report.json` for every row with a failed check and sort each failure into one of:
 
    | Failure | Usually means | Look at |

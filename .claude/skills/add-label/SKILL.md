@@ -19,7 +19,7 @@ The request: $ARGUMENTS
 
 ## Steps
 
-1. **Get the PDF.** A product in `LABEL_ADDRESSES`: `python scripts/fetch_labels.py <name>`.
+1. **Get the PDF.** A product in `LABEL_ADDRESSES`: `./run.sh fetch_labels <name>`.
    A file: `library.add_label(path, filename)`. A new address: add it to `LABEL_ADDRESSES`
    after Vijay agrees, then fetch.
 2. **Check the structure.** List the label's sections in order. A well-parsed label shows the

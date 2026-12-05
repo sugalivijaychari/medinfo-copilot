@@ -40,14 +40,14 @@ Read both before changing code.
 
 ## Commands
 
-Run from `backend/` with the virtual environment's Python.
+Bash scripts in the repository root (Git Bash on Windows). No PowerShell scripts.
 
 ```sh
-python -m pytest tests -q --doctest-modules app   # tests; no network, no API key
-python scripts/fetch_labels.py [name ...]         # download public labels and index them
-python scripts/eval.py [id-part ...]              # golden questions through Claude (spends tokens)
-python scripts/reset_demo.py                      # clear cases and audit trail before a demo
-python -m uvicorn app.main:app --port 8000        # the API
+./setup.sh                        # once: environment, packages, backend/.env
+./start.sh                        # the API and the interface; Ctrl+C stops both
+./run.sh test                     # tests; no network, no API key
+./run.sh fetch_labels [name ...]  # download public labels and index them
+./run.sh eval [id-part ...]       # golden questions through Claude (spends tokens)
+./run.sh reset_demo               # clear cases and the audit trail before a demo
+(cd frontend && npm run build)    # type-check and build the interface
 ```
-
-From `frontend/`: `npm run dev` for the interface, `npm run build` to type-check and build.
