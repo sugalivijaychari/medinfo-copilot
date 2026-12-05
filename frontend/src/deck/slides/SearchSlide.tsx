@@ -1,4 +1,5 @@
 // Slide 8: why two kinds of search, and how their results are merged.
+import { LIBRARY } from "../facts";
 import { Card, Code, Slide, Takeaway } from "../parts";
 
 const FUSION = `score(passage) = 1 / (60 + rank in keyword list)
@@ -32,7 +33,7 @@ export function SearchSlide() {
       </div>
       <div className="mt-5">
         <Takeaway>
-          No vector database: 865 vectors fit in one matrix, and a search is one matrix multiplication. The search
+          No vector database: {LIBRARY.passages} vectors fit in one matrix, and a search is one matrix multiplication. The search
           sits behind a single function that a managed store can replace when the library grows.
         </Takeaway>
       </div>
