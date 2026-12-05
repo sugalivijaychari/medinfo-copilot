@@ -19,11 +19,12 @@ One logical change per commit, with a message that says what changed and why.
 | `backend/app/pipeline.py` | One chat turn as a fixed sequence of steps. |
 | `backend/app/store/` | SQLite: labels and passages, the case queue, the audit trail. |
 | `backend/app/access/` | Who may use the product: the request, the emailed code, the owner's decision, the session. |
-| `backend/app/api/` | HTTP routes. They validate input, check access (`guards.py`) and call the modules above. |
+| `backend/app/overview.py` | The counts on the Overview screen, worked out from audit entries and cases by plain functions. |
+| `backend/app/api/` | HTTP routes. They validate input, check access (`guards.py`) and call the modules above. The shapes they take and return are in `schemas/`; `reference.py` assembles the page at `/api/docs`. |
 | `backend/app/evaluation/` | Scoring a chat turn against a golden question. |
 | `backend/eval/golden.json` | Evaluation questions. Every expected fact is copied from a label. |
 | `backend/tests/` | Tests, and the only place a stand-in for Claude may live. |
-| `frontend/src/<feature>/` | One folder per screen: `access`, `chat`, `cases`, `audit`, `library`. |
+| `frontend/src/<feature>/` | One folder per screen: `access`, `overview`, `chat`, `cases`, `audit`, `library`. `shell/` is the sidebar around them, and `ui/` holds the parts more than one screen uses, so a status or an outcome has one name and one colour everywhere. |
 | `frontend/src/deck/` | The public presentation: one file per slide in `slides/`. A slide's title states one point and a diagram shows it (the parts are in `diagram/`); what is said aloud goes in `notes.ts`, and a figure a slide quotes in `facts.ts`. A drug fact on a slide is quoted from the label, with its section and page. |
 | `infra/` | Terraform: one file per concern (`server.tf`, `cdn.tf`, `email.tf`, ...), each resource with a comment that says why it exists. |
 
@@ -72,6 +73,18 @@ A pattern is a named constant with a comment in words.
 - A docstring says what a function is for when the name does not already say it. An
   example in the docstring is better than a description, and CI runs the examples.
 - A comment explains why, never what the next line does.
+
+**The API documents itself**
+
+- A route declares what it returns (`response_model`), a summary of a few words, a
+  description of what it does and for whom, and every error reply it can give (`problem()`
+  in `api/schemas/common.py`). `tests/test_reference.py` fails when one of these is missing,
+  and when a route that needs access is not marked so.
+- A field's description says what the value means, not its type. Examples use invented
+  people and the fictional label from the tests.
+- A description written for the reference goes on a model in `api/schemas/`, never on one
+  that is sent to Claude: `assistant/triage.py` is part of the prompt, and changing it
+  changes the answers.
 
 **No fallbacks that hide a failure**
 

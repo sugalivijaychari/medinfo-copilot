@@ -10,7 +10,7 @@ export const LIBRARY = {
 
 // How the project is checked.
 export const QUALITY = {
-  tests: 37, // what ./run.sh test reports
+  tests: 46, // what ./run.sh test reports
   goldenQuestions: 29, // entries in backend/eval/golden.json
   checksOnAPullRequest: 4, // jobs in .github/workflows/check.yml
 };

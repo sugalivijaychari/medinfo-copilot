@@ -31,8 +31,9 @@ Read both before changing code.
 - **Secrets never enter git or Terraform variables.** The Anthropic key lives in SSM Parameter
   Store, put there by hand. `infra/terraform.tfvars` and the state files stay local. My email
   address is a setting, never written in code or docs.
-- **Access is checked on the server.** Every route except the landing page's own needs open
-  access (`backend/app/api/guards.py`); hiding a button in the interface is never the check.
+- **Access is checked on the server.** Every route except the landing page's own and the API
+  reference (`/api/docs`, which describes the routes and holds no data) needs open access
+  (`backend/app/api/guards.py`); hiding a button in the interface is never the check.
 - **Brand-neutral.** No manufacturer logos, colours or names in the interface.
 
 ## Kinds of work
