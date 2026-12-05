@@ -8,10 +8,10 @@ from .secrets import decision_token
 PRODUCT = "MedInfo Copilot"
 
 
-def code_email(request: AccessRequest, code: str, minutes_valid: int) -> tuple[str, str]:
+def code_email(first_name: str, code: str, minutes_valid: int) -> tuple[str, str]:
     """(subject, text) carrying the code that proves the visitor owns the address."""
     return (f"{code} is your {PRODUCT} code",
-            f"Hello {request.first_name},\n\n"
+            f"Hello {first_name},\n\n"
             f"Your verification code for {PRODUCT} is {code}. It is valid for {minutes_valid} minutes.\n\n"
             "If you did not ask for it, ignore this email.")
 

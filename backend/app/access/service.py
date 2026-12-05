@@ -33,7 +33,7 @@ def _cleaned(value: str, name: str) -> str:
 
 
 def request_access(first_name: str, last_name: str, email: str, company: str) -> AccessRequest:
-    """Record the request and email a code to the address."""
+    """Email a code to the address and record the request. Raises mail.MailNotSent."""
     email = email.strip().lower()
     if not EMAIL_SHAPE.match(email) or len(email) > LONGEST_FIELD:
         raise AccessRefused("Please enter a valid email address.")
@@ -44,10 +44,11 @@ def request_access(first_name: str, last_name: str, email: str, company: str) ->
     if store.count_since(now() - timedelta(days=1)) >= REQUESTS_FROM_EVERYONE_PER_DAY:
         raise AccessRefused("Too many requests today. Please try again tomorrow.")
     code = secrets.new_code()
+    # The email goes first. A request whose code never left is not recorded, so a failed send
+    # does not use up one of the address's three requests an hour.
+    mail.send(email, *emails.code_email(fields[0], code, MINUTES_A_CODE_IS_VALID))
     expires = now() + timedelta(minutes=MINUTES_A_CODE_IS_VALID)
-    request = store.add(*fields, secrets.keyed_hash(code), expires)
-    mail.send(email, *emails.code_email(request, code, MINUTES_A_CODE_IS_VALID))
-    return request
+    return store.add(*fields, secrets.keyed_hash(code), expires)
 
 
 def _check_code(request: AccessRequest | None, code: str) -> AccessRequest:
@@ -67,20 +68,22 @@ def verify_code(request_id: str, code: str) -> tuple[AccessRequest, str]:
     """Accept the code. Returns the request and a session token for the visitor's browser.
 
     The owner's own address is approved on the spot. Anyone else becomes pending, and the
-    owner is emailed the approve and decline links.
+    owner is emailed the approve and decline links. Raises mail.MailNotSent.
     """
     request = _check_code(store.get(request_id), code)
+    is_owner = request.email == config.OWNER_EMAIL
+    if not is_owner:
+        # The owner is told first. If that email cannot be sent, nothing has changed yet: the
+        # visitor can press Verify again and is never left waiting for someone who was not asked.
+        mail.send(config.OWNER_EMAIL, *emails.owner_email(request))
     token = secrets.new_session_token()
     changes: dict[str, object] = {"session_hash": secrets.keyed_hash(token), "code_hash": ""}
-    if request.email == config.OWNER_EMAIL:
+    if is_owner:
         changes |= {"status": "approved", "is_owner": 1,
                     "access_expires_at": now() + timedelta(days=OWNER_ACCESS_DAYS)}
     else:
         changes["status"] = "pending"
-    verified = store.update(request.id, **changes)
-    if not verified.is_owner:
-        mail.send(config.OWNER_EMAIL, *emails.owner_email(verified))
-    return verified, token
+    return store.update(request.id, **changes), token
 
 
 def request_for_decision(token: str) -> AccessRequest | None:
@@ -89,20 +92,27 @@ def request_for_decision(token: str) -> AccessRequest | None:
     return store.get(request_id) if request_id else None
 
 
-def decide(token: str, approve: bool) -> AccessRequest:
-    """Apply the owner's decision once, and tell the visitor. A second click changes nothing."""
+def decide(token: str, approve: bool) -> tuple[AccessRequest, bool]:
+    """Apply the owner's decision once. Returns the request and whether the visitor was emailed.
+
+    The decision stands even when that email cannot be sent: the visitor's waiting page finds
+    out by itself, and the owner is told the email failed. A second click changes nothing.
+    """
     request = request_for_decision(token)
     if request is None:
         raise AccessRefused("This link is not valid.")
     if request.status != "pending":
-        return request
+        return request, True
     if approve:
         decided = store.update(request.id, status="approved",
                                access_expires_at=now() + timedelta(hours=config.ACCESS_HOURS))
     else:
         decided = store.update(request.id, status="declined")
-    mail.send(decided.email, *emails.decision_email(decided))
-    return decided
+    try:
+        mail.send(decided.email, *emails.decision_email(decided))
+    except mail.MailNotSent:
+        return decided, False
+    return decided, True
 
 
 def visitor_for_session(token: str | None) -> AccessRequest | None:

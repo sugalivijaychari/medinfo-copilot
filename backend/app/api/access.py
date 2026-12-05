@@ -7,13 +7,14 @@ from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
 from .. import config
-from ..access import pages, service
+from ..access import mail, pages, service
 from ..access.model import AccessRequest, now
 from .guards import SESSION_COOKIE, current_visitor
 
 router = APIRouter(prefix="/api/access")
 SECONDS_PER_DAY = 86400
 COOKIE_LIFETIME_DAYS = 30  # the cookie only identifies the browser; access itself expires sooner
+EMAIL_NOT_SENT = "We could not send the email just now. Please try again in a few minutes."
 
 
 class AccessForm(BaseModel):
@@ -56,6 +57,8 @@ async def request_access(form: AccessForm):
                                           form.email, form.company)
     except service.AccessRefused as refusal:
         raise HTTPException(400, str(refusal)) from refusal
+    except mail.MailNotSent as failure:
+        raise HTTPException(503, EMAIL_NOT_SENT) from failure
     return {"request_id": request.id, "email": request.email}
 
 
@@ -65,6 +68,8 @@ async def verify(form: CodeForm, response: Response):
         visitor, token = await run_in_threadpool(service.verify_code, form.request_id, form.code)
     except service.AccessRefused as refusal:
         raise HTTPException(400, str(refusal)) from refusal
+    except mail.MailNotSent as failure:
+        raise HTTPException(503, EMAIL_NOT_SENT) from failure
     # HttpOnly keeps the token away from page scripts; SameSite=Lax keeps other sites from using it.
     response.set_cookie(SESSION_COOKIE, token, max_age=COOKIE_LIFETIME_DAYS * SECONDS_PER_DAY,
                         httponly=True, secure=config.COOKIE_SECURE, samesite="lax", path="/")
@@ -93,7 +98,7 @@ def decision_page(token: str, decision: Literal["approve", "decline"]):
 @router.post("/decide", response_class=HTMLResponse)
 async def decide(token: str = Form(...), decision: Literal["approve", "decline"] = Form(...)):
     try:
-        request = await run_in_threadpool(service.decide, token, decision == "approve")
+        request, emailed = await run_in_threadpool(service.decide, token, decision == "approve")
     except service.AccessRefused as refusal:
         return HTMLResponse(pages.message_page("Link not valid", str(refusal)), 400)
-    return pages.result_page(request)
+    return pages.result_page(request, emailed)

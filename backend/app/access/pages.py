@@ -28,10 +28,14 @@ def confirm_page(request: AccessRequest, token: str, decision: str) -> str:
     return PAGE.format(body=f"<h1>{verb} access?</h1>{_person(request)}{form}")
 
 
-def result_page(request: AccessRequest) -> str:
+def result_page(request: AccessRequest, emailed: bool = True) -> str:
+    """What was decided, and whether the visitor could be told by email."""
     outcome = {"approved": "Access approved", "declined": "Request declined"}.get(
         request.status, f"Request is {request.status}")
-    return PAGE.format(body=f"<h1>{outcome}</h1>{_person(request)}<p>They have been emailed.</p>")
+    told = ("They have been emailed." if emailed else
+            "The email to them could not be sent (the server log has the reason). "
+            "Their waiting page updates by itself.")
+    return PAGE.format(body=f"<h1>{outcome}</h1>{_person(request)}<p>{told}</p>")
 
 
 def message_page(title: str, text: str) -> str:

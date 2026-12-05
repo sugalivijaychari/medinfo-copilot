@@ -137,3 +137,53 @@ def test_visitors_see_only_their_own_cases(outbox):
     assert [record["id"] for record in first.get("/api/cases").json()] == [case["id"]]
     assert second.get("/api/cases").json() == []
     assert second.patch(f"/api/cases/{case['id']}", json={"status": "closed"}).status_code == 404
+
+
+def refuse_to_send(to, subject, text):
+    raise mail.MailNotSent("the email service refused the message")
+
+
+def test_a_code_that_cannot_be_sent_is_reported_and_uses_no_attempt(outbox, monkeypatch):
+    client = TestClient(app)
+    form = {"first_name": "A", "last_name": "B", "email": "unsent@example.test", "company": "C"}
+    monkeypatch.setattr(mail, "send", refuse_to_send)
+    for _ in range(service.REQUESTS_PER_EMAIL_PER_HOUR + 2):
+        reply = client.post("/api/access/request", json=form)
+        assert reply.status_code == 503 and "could not send the email" in reply.json()["detail"]
+    # None of those counted against the address, so a request goes through once mail works.
+    monkeypatch.setattr(mail, "send", lambda to, subject, text: outbox.append((to, subject, text)))
+    assert client.post("/api/access/request", json=form).status_code == 200
+
+
+def test_if_the_owner_cannot_be_told_the_visitor_can_verify_again(outbox, monkeypatch):
+    client = TestClient(app)
+    form = {"first_name": "A", "last_name": "B", "email": "retry@example.test", "company": "C"}
+    request_id = client.post("/api/access/request", json=form).json()["request_id"]
+    code = A_SIX_DIGIT_CODE.search(outbox[-1][2]).group(1)
+    monkeypatch.setattr(mail, "send", refuse_to_send)
+    assert client.post("/api/access/verify", json={"request_id": request_id, "code": code}).status_code == 503
+    assert client.get("/api/access/me").json() == {"status": "none"}  # not left waiting for nobody
+    monkeypatch.setattr(mail, "send", lambda to, subject, text: outbox.append((to, subject, text)))
+    again = client.post("/api/access/verify", json={"request_id": request_id, "code": code})
+    assert again.status_code == 200 and again.json()["status"] == "pending"
+
+
+def test_a_decision_stands_when_the_visitor_cannot_be_emailed(outbox, monkeypatch):
+    client = TestClient(app)
+    ask_and_verify(client, outbox, "unreachable@example.test")
+    token = A_DECISION_TOKEN.search(outbox[-1][2]).group(1)
+    monkeypatch.setattr(mail, "send", refuse_to_send)
+    page = client.post("/api/access/decide", data={"token": token, "decision": "approve"}).text
+    assert "Access approved" in page and "could not be sent" in page
+    assert client.get("/api/access/me").json()["status"] == "approved"
+
+
+def test_labels_are_downloaded_into_the_data_folder():
+    import importlib.util
+
+    script = config.BACKEND_DIRECTORY / "scripts" / "fetch_labels.py"
+    specification = importlib.util.spec_from_file_location("fetch_labels", script)
+    fetch_labels = importlib.util.module_from_spec(specification)
+    specification.loader.exec_module(fetch_labels)
+    # On the server the code's folder is read-only; only the data folder can be written.
+    assert fetch_labels.DOWNLOAD_DIRECTORY == config.DATA_DIRECTORY / "labels"
