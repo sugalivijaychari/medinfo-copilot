@@ -47,7 +47,9 @@ COOKIE_SECURE = os.getenv("MEDINFO_COOKIE_SECURE", "1") != "0"
 # development on a machine with no AWS account. There is no default: it must be chosen.
 EMAIL_DELIVERY = os.getenv("MEDINFO_EMAIL_DELIVERY", "")
 EMAIL_FROM = os.getenv("MEDINFO_EMAIL_FROM", "")
-AWS_REGION = os.getenv("AWS_REGION", os.getenv("AWS_DEFAULT_REGION", "us-east-1"))
+# The region whose SES sends the mail. No default: the sender is verified in one region only,
+# and guessing another would fail at the first email instead of at start-up.
+AWS_REGION = os.getenv("AWS_REGION", os.getenv("AWS_DEFAULT_REGION", ""))
 
 
 def access_settings_missing() -> list[str]:
@@ -56,4 +58,5 @@ def access_settings_missing() -> list[str]:
                 "MEDINFO_EMAIL_DELIVERY": EMAIL_DELIVERY}
     if EMAIL_DELIVERY == "ses":
         required["MEDINFO_EMAIL_FROM"] = EMAIL_FROM
+        required["AWS_REGION"] = AWS_REGION
     return [name for name, value in required.items() if not value]
