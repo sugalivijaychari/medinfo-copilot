@@ -18,16 +18,32 @@ region=$(output region)
 instance=$(output instance_id)
 front_door=$(output front_door) # "cloudfront", or "server" while CloudFront is switched off
 
-# Run a command on the server through Systems Manager (no SSH key, no open port) and print
-# what it wrote.
+SECONDS_BETWEEN_CHECKS=5
+CHECKS_BEFORE_GIVING_UP=240 # 20 minutes: indexing the labels on a small server takes a few
+
+# Run a command on the server through Systems Manager (no SSH key, no open port), wait for
+# it to finish, print what it wrote, and fail if it failed.
 on_server() {
-  local id
+  local id status="Pending"
   id=$(aws ssm send-command --region "$region" --instance-ids "$instance" \
     --document-name AWS-RunShellScript --parameters "commands=[\"$1\"]" \
     --query Command.CommandId --output text)
-  aws ssm wait command-executed --region "$region" --command-id "$id" --instance-id "$instance" || true
+  for _ in $(seq 1 "$CHECKS_BEFORE_GIVING_UP"); do
+    sleep "$SECONDS_BETWEEN_CHECKS"
+    # Right after sending, the server may not have picked the command up yet: that is "Pending".
+    status=$(aws ssm get-command-invocation --region "$region" --command-id "$id" \
+      --instance-id "$instance" --query Status --output text 2>/dev/null || echo Pending)
+    case "$status" in
+      Pending | InProgress | Delayed) ;;
+      *) break ;;
+    esac
+  done
   aws ssm get-command-invocation --region "$region" --command-id "$id" --instance-id "$instance" \
-    --query '[Status, StandardOutputContent, StandardErrorContent]' --output text
+    --query '[StandardOutputContent, StandardErrorContent]' --output text
+  if [ "$status" != "Success" ]; then
+    echo "The command on the server ended as: $status" >&2
+    return 1
+  fi
 }
 
 release_api() {
