@@ -1,7 +1,16 @@
-// Figures the slides quote about the label library. They describe what is loaded, so they
-// are updated here, in one place, whenever labels are added or removed.
+// Figures the slides quote. They describe the project as it stands, so they are updated
+// here, in one place, whenever the thing they count changes.
+
+// The label library: what is loaded on the server.
 export const LIBRARY = {
   labels: 11,
   pages: 204,
   passages: "1,261",
+};
+
+// How the project is checked.
+export const QUALITY = {
+  tests: 37, // what ./run.sh test reports
+  goldenQuestions: 29, // entries in backend/eval/golden.json
+  checksOnAPullRequest: 4, // jobs in .github/workflows/check.yml
 };

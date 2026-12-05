@@ -1,38 +1,55 @@
-// Slide 11: who may use the product, and the details that make the gate hard to misuse.
-import { Card, Flow, Slide } from "../parts";
+// Slide 11: who may use the product, as a sequence of messages between the visitor, the
+// API and the owner. The limits quoted are the constants in backend/app/access/service.py.
+import { Canvas, Node, Tag, Wire, Wires } from "../diagram";
+import { Slide } from "../Slide";
 
-const STEPS = [
-  { name: "Ask", text: "Name, email and company on the home page." },
-  { name: "Prove the email", text: "A six-digit code, valid ten minutes, five wrong tries." },
-  { name: "Owner approves", text: "I get an email with Approve and Decline links." },
-  { name: "Use", text: "24 hours and 30 questions. The waiting page opens by itself." },
+const VISITOR = 130;
+const API = 576;
+const OWNER = 1022;
+const FIRST_MESSAGE = 96;
+const MESSAGE_STEP = 48;
+const LIFELINE_END = 424;
+const MESSAGES: { from: number; to: number; says: string }[] = [
+  { from: VISITOR, to: API, says: "name, email, company" },
+  { from: API, to: VISITOR, says: "a 6-digit code by email: 10 minutes, 5 tries" },
+  { from: VISITOR, to: API, says: "the code" },
+  { from: API, to: OWNER, says: "an email with signed Approve and Decline links" },
+  { from: OWNER, to: API, says: "Approve: a confirm page, then a POST" },
+  { from: API, to: VISITOR, says: "a session cookie: 24 hours, 30 questions" },
+  { from: VISITOR, to: API, says: "questions, each checked against the cookie" },
 ];
 
 export function AccessSlide() {
   return (
     <Slide
       section="Access control"
-      title="Each question costs money, so people are let in by hand"
+      title="Questions cost money, so each visitor is approved by hand"
+      legend={["outside", "code", "people"]}
+      caption="The 30-question limit is one atomic SQL update, so two tabs cannot both take the last question."
     >
-      <Flow steps={STEPS} />
-      <div className="mt-6 grid grid-cols-2 gap-5">
-        <Card title="Nothing secret is stored">
-          The code and the session token are kept only as keyed hashes (HMAC-SHA256). A copy of the database
-          reveals neither.
-        </Card>
-        <Card title="Links that cannot be forged or pre-clicked">
-          The approve link carries the request id and its signature. Opening it only shows a confirm page; the
-          button's POST decides, so a mail scanner that follows links approves nobody.
-        </Card>
-        <Card title="Enforced on the server">
-          Every route checks the session cookie (HttpOnly, SameSite=Lax). The 30-question limit is one atomic SQL
-          update, so two tabs cannot both take the last question.
-        </Card>
-        <Card title="Visitors are kept apart">
-          A visitor's id leads every conversation id, which is what keeps one visitor's chats, cases and audit
-          entries out of another's view.
-        </Card>
-      </div>
+      <Canvas height={430}>
+        <Wires>
+          {[VISITOR, API, OWNER].map((lifeline) => (
+            <Wire key={lifeline} points={[[lifeline, 52], [lifeline, LIFELINE_END]]} dashed head={false} />
+          ))}
+          {MESSAGES.map((message, index) => {
+            const height = FIRST_MESSAGE + index * MESSAGE_STEP;
+            return <Wire key={message.says} points={[[message.from, height], [message.to, height]]} />;
+          })}
+        </Wires>
+        <Node at={[VISITOR - 100, 0]} size={[200, 52]} tone="outside" icon="person" title="Visitor" />
+        <Node at={[API - 100, 0]} size={[200, 52]} tone="code" icon="server" title="API" />
+        <Node at={[OWNER - 100, 0]} size={[200, 52]} tone="people" icon="person" title="Owner" />
+        {MESSAGES.map((message, index) => (
+          <Tag key={message.says} at={[(message.from + message.to) / 2, FIRST_MESSAGE + index * MESSAGE_STEP - 14]}>
+            <b className="mr-1.5 text-ink">{index + 1}</b>
+            {message.says}
+          </Tag>
+        ))}
+
+        <Node at={[640, 84]} size={[330, 80]} align="left" icon="lock" title="Nothing secret is stored" sub="The code and the session token are kept only as keyed hashes." />
+        <Node at={[176, 220]} size={[354, 80]} align="left" icon="mail" title="A scanner cannot approve" sub="Opening the link only shows a page. The button's POST decides." />
+      </Canvas>
     </Slide>
   );
 }

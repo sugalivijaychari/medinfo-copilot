@@ -1,34 +1,70 @@
-// Slide 4: what the product does in each of the four situations.
-import { Slide, Takeaway } from "../parts";
+// Slide 4: what the product does with each of the four kinds of message.
+import { Canvas, Node, Wire, Wires, type Tone } from "../diagram";
+import { Slide } from "../Slide";
 
-const BEHAVIOURS = [
-  ["A question the label answers", "A grounded answer. Each claim ends in a numbered chip that opens the PDF on the right page with the passage highlighted."],
-  ["A question about an unapproved use", "No discussion of that use. It states what the product is approved for and opens a Medical Information request."],
-  ["A described side effect", "An adverse event case is opened with the four minimum reporting criteria, seriousness and a check against the label, queued for a person."],
-  ["A possible emergency", "The first thing it says is to seek emergency care."],
+const ROW_HEIGHT = 84;
+const ROW_STEP = 100;
+const MESSAGE_MIDDLE = 195; // the height at which the arrows leave the message box
+const BEHAVIOURS: { when: string; kind: string; does: string; detail: string; tone: Tone }[] = [
+  {
+    when: "The label answers it",
+    kind: "an on-label question",
+    does: "Answers with numbered citations",
+    detail: "each one opens the PDF page with the passage highlighted",
+    tone: "code",
+  },
+  {
+    when: "It asks about an unapproved use",
+    kind: "an off-label question",
+    does: "Opens a Medical Information request",
+    detail: "and says only what the product is approved for",
+    tone: "people",
+  },
+  {
+    when: "It describes a side effect",
+    kind: "an adverse event",
+    does: "Opens an adverse event case for Drug Safety",
+    detail: "with the four minimum reporting criteria checked",
+    tone: "people",
+  },
+  {
+    when: "It sounds like an emergency",
+    kind: "someone may be in danger now",
+    does: "Says first: seek emergency care",
+    detail: "then shares what the label says",
+    tone: "code",
+  },
 ];
 
 export function SolutionSlide() {
   return (
-    <Slide
-      section="The product"
-      title="One assistant, four behaviours"
-      lead="It answers only from the labels that have been uploaded, and hands everything else to people."
-    >
-      <div className="space-y-2.5">
-        {BEHAVIOURS.map(([situation, behaviour]) => (
-          <div key={situation} className="grid grid-cols-[330px_1fr] items-center gap-5 rounded-2xl border border-line bg-white px-5 py-3">
-            <div className="text-[20px] font-semibold leading-snug text-ink">{situation}</div>
-            <div className="text-[18px] leading-snug text-slate-600">{behaviour}</div>
+    <Slide section="The product" title="Four kinds of message, four fixed behaviours" legend={["code", "people", "store", "outside"]}>
+      <Canvas height={452}>
+        <Wires>
+          {BEHAVIOURS.map((behaviour, row) => {
+            const middle = row * ROW_STEP + ROW_HEIGHT / 2;
+            return (
+              <g key={behaviour.when}>
+                <Wire points={[[170, MESSAGE_MIDDLE], [205, MESSAGE_MIDDLE], [205, middle], [240, middle]]} />
+                <Wire points={[[540, middle], [600, middle]]} />
+              </g>
+            );
+          })}
+        </Wires>
+        <Node at={[0, 150]} size={[170, 90]} tone="outside" icon="person" title="A message" sub="from a doctor or a patient" />
+        {BEHAVIOURS.map((behaviour, row) => (
+          <div key={behaviour.when}>
+            <Node at={[240, row * ROW_STEP]} size={[300, ROW_HEIGHT]} title={behaviour.when} sub={behaviour.kind} />
+            <Node at={[600, row * ROW_STEP]} size={[552, ROW_HEIGHT]} tone={behaviour.tone} title={behaviour.does} sub={behaviour.detail} />
           </div>
         ))}
-      </div>
-      <div className="mt-5">
-        <Takeaway>
-          Every turn is written to an audit trail: the question, the routing decision, the passages retrieved, the
-          answer and the exact text each claim cites.
-        </Takeaway>
-      </div>
+        <Node at={[0, 404]} size={[1152, 48]} tone="store">
+          <div className="text-[16px] text-slate-700">
+            <b className="text-ink">Every turn is saved to the audit trail:</b> the question, the routing decision, the passages
+            found, the answer and the text each claim cites.
+          </div>
+        </Node>
+      </Canvas>
     </Slide>
   );
 }
