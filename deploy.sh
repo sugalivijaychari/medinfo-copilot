@@ -73,8 +73,29 @@ release_site() {
       --paths "/index.html" "/" --query Invalidation.Status --output text
   else
     # Without CloudFront the server keeps its own copy of the interface: have it fetch this one.
-    on_server "aws s3 sync s3://$bucket /opt/medinfo/site --delete --region $region"
+    # --exact-timestamps matters. By default a download skips a file whose size has not
+    # changed, and a new index.html is the same size as the old one (only the fingerprints
+    # in it differ). The server then kept the old page, which named files just deleted.
+    on_server "aws s3 sync s3://$bucket /opt/medinfo/site --delete --exact-timestamps --region $region"
   fi
+  check_live_page
+}
+
+ATTEMPTS_TO_SEE_THE_NEW_PAGE=12 # five seconds apart: a CDN needs a moment to drop its old copy
+
+# The release is only done when visitors get the page that was just built.
+check_live_page() {
+  local url
+  url=$(output site_url)
+  for _ in $(seq 1 "$ATTEMPTS_TO_SEE_THE_NEW_PAGE"); do
+    if [ "$(curl --silent --fail "$url/")" = "$(cat frontend/dist/index.html)" ]; then
+      echo "The live page is the one just built."
+      return 0
+    fi
+    sleep 5
+  done
+  echo "The live page at $url is not the one just built. Visitors may see a blank page." >&2
+  return 1
 }
 
 case "${1:-all}" in

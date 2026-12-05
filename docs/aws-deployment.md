@@ -233,6 +233,7 @@ and you are let in at once, with no question limit and with the right to remove 
 | `terraform apply` waits a long time at certificate validation | The certificate's `CNAME` is missing or has the domain twice in its name. |
 | The page loads but the form says the service is not reachable | The API is not up yet. `./deploy.sh logs` shows why. The first start pulls the image and takes a minute. |
 | "Email address is not verified" in the logs | SES is still in the sandbox and the recipient is not verified (step 6). |
+| A blank white page after `./deploy.sh site` | The page being served names files from an older build. `./deploy.sh site` now ends by comparing the live page with the one just built and fails if they differ; run it again and read what it prints. |
 | An approved visitor is asked to sign in again | They opened the site in a different browser than the one they asked from. The access lives in a cookie. |
 | An answer stops mid-way | CloudFront closes a connection that is silent for 60 seconds. Ask again; if it repeats, lower `MEDINFO_ANSWER_EFFORT`. |
 

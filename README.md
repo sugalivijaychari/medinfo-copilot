@@ -40,6 +40,13 @@ Labels can also be added with **+ Upload PDF** in the sidebar.
 The assistant needs the API key. Without it, or when the model declines or fails, the chat
 shows an error that says why. Nothing stands in for a real answer.
 
+## The presentation
+
+The site carries its own 15-slide walkthrough of the product and how it is built, at
+`#/deck` (the **Presentation** link in the page header). It needs no access and calls no
+API. Arrow keys or a click move through it, `F` goes full screen, and `#/deck/7` opens on
+slide 7. The slides live in `frontend/src/deck/slides/`, one file each.
+
 ## Access on your own machine
 
 `./setup.sh` creates `backend/.env` from the example. Set `MEDINFO_OWNER_EMAIL` and
@@ -128,7 +135,7 @@ backend/scripts/         fetch_labels, eval, reset_demo
 setup.sh start.sh run.sh install, start both halves, run a backend command
 backend/eval/            golden.json (questions)
 backend/tests/           tests; a fictional label and a scripted stand-in for Claude
-frontend/src/            access (landing page), chat, cases, audit, library
+frontend/src/            access (landing page), chat, cases, audit, library, deck (the slides)
 infra/                   Terraform for AWS; docs/aws-deployment.md is the walkthrough
 ```
 
