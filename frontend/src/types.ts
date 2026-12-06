@@ -23,6 +23,13 @@ export interface DocumentInfo {
   uploaded_at: string;
 }
 
+// How far the server has got with a label being added. `done` and `total` count passages while embedding.
+export interface UploadStep {
+  stage: "reading" | "embedding" | "indexing";
+  done: number | null;
+  total: number | null;
+}
+
 export interface Source {
   n: number;
   chunk_id: number;

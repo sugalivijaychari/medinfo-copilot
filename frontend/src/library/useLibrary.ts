@@ -1,7 +1,7 @@
 // The label library and API status: loading them, uploading a label, removing one.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api";
-import type { DocumentInfo, Health } from "../types";
+import type { DocumentInfo, Health, UploadStep } from "../types";
 
 const MILLISECONDS_BETWEEN_RETRIES = 3000; // while the API is still starting
 
@@ -11,6 +11,7 @@ export function useLibrary() {
   const [documents, setDocuments] = useState<DocumentInfo[]>([]);
   const [newCases, setNewCases] = useState(0);
   const [uploading, setUploading] = useState("");
+  const [step, setStep] = useState<UploadStep | null>(null); // null until the server reports one
   const [notice, setNotice] = useState("");
   const retry = useRef<number>();
 
@@ -37,14 +38,16 @@ export function useLibrary() {
     setNotice("");
     for (const file of Array.from(files ?? [])) {
       setUploading(file.name);
+      setStep(null);
       try {
-        const label = await api.upload(file);
+        const label = await api.upload(file, setStep);
         setNotice(`Indexed ${label.brand}: ${label.pages} pages, ${label.chunk_count} passages.`);
       } catch (error) {
         setNotice(`${file.name}: ${(error as Error).message}`);
       }
     }
     setUploading("");
+    setStep(null);
     refresh();
   };
 
@@ -53,5 +56,5 @@ export function useLibrary() {
     refresh();
   };
 
-  return { health, unreachable, documents, newCases, uploading, notice, refresh, upload, remove };
+  return { health, unreachable, documents, newCases, uploading, step, notice, refresh, upload, remove };
 }

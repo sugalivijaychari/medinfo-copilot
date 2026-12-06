@@ -1,11 +1,13 @@
 """Routes for the label library: list, upload, remove, serve the PDF, locate a quote."""
+import logging
 import tempfile
+from dataclasses import asdict
+from functools import partial
 from pathlib import Path as FilePath
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Path, Query, UploadFile
 from fastapi.responses import FileResponse
-from starlette.concurrency import run_in_threadpool
 
 from .. import config, library
 from ..labels import locate
@@ -13,13 +15,23 @@ from ..labels.parse import UnreadablePdf
 from ..store import documents
 from .guards import NEEDS_ACCESS, NEEDS_THE_OWNER, owner, visitor_with_access
 from .schemas.common import problem
-from .schemas.labels import Highlight, Label, LabelRemoved
+from .schemas.labels import AddingEvent, Highlight, Label, LabelRemoved
+from .schemas.stream import EventStream
+from .streaming import SECONDS_BETWEEN_KEEP_ALIVES, Report, stream_work
+
+log = logging.getLogger("medinfo.labels")
 
 # Reading and adding labels needs open access; removing one is the owner's alone.
 router = APIRouter(prefix="/api/documents", tags=["Labels"], dependencies=[Depends(visitor_with_access)],
                    responses=NEEDS_ACCESS)
 PDF_SIGNATURE = b"%PDF"
 BYTES_PER_MEGABYTE = 1024 * 1024
+ADDING_STREAM = (
+    "A stream of server-sent events, written as for `POST /api/chat`. A `progress` event comes as each "
+    "step begins: `reading`, then `embedding` after every batch of passages (when search uses "
+    "embeddings), then `indexing`. The last event is the stored `label`, or an `error` that says why "
+    f"the label could not be added. A step that runs quiet for {SECONDS_BETWEEN_KEEP_ALIVES} seconds "
+    "sends a comment line, `: still working`, so the connection is never silent for long.")
 
 LabelId = Annotated[str, Path(description="The label's `id`, as the list of labels gives it.",
                               examples=["9c1f04ab37de"])]
@@ -41,19 +53,17 @@ def list_labels():
     return [_as_label(document) for document in documents.list_documents()]
 
 
-@router.post("", summary="Add a label", response_model=Label,
-             response_description="The label as it was stored.",
-             responses={413: problem("The file is larger than the upload limit.",
+@router.post("", summary="Add a label", response_class=EventStream,
+             responses={200: {"model": AddingEvent, "description": ADDING_STREAM},
+                        413: problem("The file is larger than the upload limit.",
                                      f"File is larger than {config.MAX_UPLOAD_MEGABYTES} MB."),
-                        415: problem("The file is not a PDF.", "Only PDF files are supported."),
-                        422: problem("The PDF has no text to read, as with a scan. A missing form field "
-                                     "also answers 422, with a list in `detail`.",
-                                     "No extractable text found. Scanned PDFs need OCR before upload.")},
+                        415: problem("The file is not a PDF.", "Only PDF files are supported.")},
              description=f"Reads a prescribing-information PDF, cuts it into passages by label section, "
-                         f"indexes them for search, and stores the file. Adding the "
-                         f"same file again replaces the earlier copy. The limit is "
-                         f"{config.MAX_UPLOAD_MEGABYTES} MB. The reply comes once indexing is done, "
-                         f"which takes longer for a long label.")
+                         f"indexes them for search, and stores the file. Adding the same file again "
+                         f"replaces the earlier copy. The limit is {config.MAX_UPLOAD_MEGABYTES} MB.\n\n"
+                         f"The size and type are checked first. After that the reply streams each step, "
+                         f"because a long label can take minutes to index on a small server. A PDF with "
+                         f"no text to read, such as a scan, ends the stream with an `error`.")
 async def add_label(
         file: UploadFile = File(description="The label as a PDF with a text layer."),
         brand: str = Form("", description="Overrides the brand name read from the label."),
@@ -63,16 +73,27 @@ async def add_label(
         raise HTTPException(413, f"File is larger than {config.MAX_UPLOAD_MEGABYTES} MB.")
     if not data.startswith(PDF_SIGNATURE):
         raise HTTPException(415, "Only PDF files are supported.")
-    filename = FilePath(file.filename or "label.pdf").name
     with tempfile.NamedTemporaryFile(delete=False, suffix=".pdf", dir=config.PDF_DIRECTORY) as upload:
         upload.write(data)
-        upload_path = FilePath(upload.name)
+    filename = FilePath(file.filename or "label.pdf").name
+    adding = partial(_add_upload, FilePath(upload.name), filename, brand, generic)
+    # "X-Accel-Buffering: no" keeps a reverse proxy from holding the stream back.
+    return EventStream(stream_work(adding), headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+def _add_upload(upload: FilePath, filename: str, brand: str, generic: str, report: Report) -> None:
+    """Add the uploaded file to the library, reporting each step; the last event says how it ended."""
     try:
-        return _as_label(await run_in_threadpool(library.add_label, upload_path, filename, brand, generic))
+        stored = library.add_label(upload, filename, brand, generic,
+                                   lambda step: report("progress", asdict(step)))
+        report("label", Label.model_validate(_as_label(stored)).model_dump())
     except UnreadablePdf as error:
-        raise HTTPException(422, str(error)) from error
+        report("error", {"message": str(error)})
+    except Exception as error:  # shown as it is, like a failed chat turn; nothing stands in for the label
+        log.exception("adding %s failed", filename)
+        report("error", {"message": f"The label could not be added: {error}"})
     finally:
-        upload_path.unlink(missing_ok=True)
+        upload.unlink(missing_ok=True)
 
 
 def _stored_pdf(document_id: str) -> FilePath:

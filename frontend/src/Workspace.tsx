@@ -87,6 +87,7 @@ export function Workspace({
         <LibraryView
           documents={library.documents}
           uploading={library.uploading}
+          step={library.step}
           notice={library.notice}
           onUpload={pickFiles}
           onOpen={openLabel}

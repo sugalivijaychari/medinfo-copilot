@@ -1,5 +1,6 @@
 """The local embedding model (ONNX, runs on CPU, no API key)."""
 import threading
+from typing import Iterator
 
 import numpy as np
 
@@ -37,8 +38,12 @@ class Embedder:
 
     def embed_passages(self, texts: list[str]) -> np.ndarray:
         """One unit-length vector per text, shaped (len(texts), dimensions)."""
-        vectors = list(self._loaded_model().passage_embed(texts, batch_size=PASSAGES_PER_BATCH))
-        return self._unit_length(np.array(vectors, dtype=np.float32))
+        return np.vstack(list(self.passage_vectors(texts)))
+
+    def passage_vectors(self, texts: list[str]) -> Iterator[np.ndarray]:
+        """The same vectors one at a time, each as soon as the batch it is in has been run."""
+        for vector in self._loaded_model().passage_embed(texts, batch_size=PASSAGES_PER_BATCH):
+            yield self._unit_length(np.asarray(vector, dtype=np.float32)[np.newaxis])[0]
 
     def embed_query(self, text: str) -> np.ndarray:
         vectors = list(self._loaded_model().query_embed([text]))
