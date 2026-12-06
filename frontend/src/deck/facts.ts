@@ -1,5 +1,5 @@
-// Figures the slides quote. They describe the project as it stands, so they are updated
-// here, in one place, whenever the thing they count changes.
+// Figures the slides and the landing page quote. They describe the project as it stands, so
+// they are updated here, in one place, whenever the thing they count changes.
 
 // The label library: what is loaded on the server.
 export const LIBRARY = {

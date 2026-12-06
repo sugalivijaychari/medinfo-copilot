@@ -1,15 +1,7 @@
 // What a safety reviewer sees on an adverse event case.
 import type { CaseRecord } from "../types";
 import { Card } from "./parts";
-
-// The four things a report needs before it counts as a valid case.
-const CRITERIA: [string, string][] = [
-  ["patient", "Identifiable patient"],
-  ["reporter", "Identifiable reporter"],
-  ["suspect_product", "Suspect product"],
-  ["event", "Adverse event"],
-];
-
+import { CRITERIA } from "./vocabulary";
 
 export function AdverseEventDetail({ record }: { record: CaseRecord }) {
   const p = record.payload;

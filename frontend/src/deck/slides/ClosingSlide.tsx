@@ -2,7 +2,8 @@
 import { API_REFERENCE } from "../../api";
 import { HOME_ROUTE } from "../../route";
 import { QUALITY } from "../facts";
-import { Logo } from "../Logo";
+import { REPOSITORY } from "../../links";
+import { Logo } from "../../ui/Logo";
 
 const TO_TRY = [
   ["Request access", "on the home page; approval is by hand"],
@@ -18,7 +19,6 @@ const LIMITS = [
   ["Drug Safety", "submission is simulated. Real use needs a safety database, sign-on and formal validation."],
 ];
 
-const REPOSITORY = "github.com/sugalivijaychari/medinfo-copilot";
 const HEADING = "text-[14px] font-semibold uppercase tracking-[0.16em] text-teal-300";
 
 export function ClosingSlide() {

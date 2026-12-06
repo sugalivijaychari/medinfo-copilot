@@ -1,6 +1,6 @@
 // The gate: the landing page until this browser has open access, then the product.
-import { LandingPage } from "./access/LandingPage";
 import { useAccess } from "./access/useAccess";
+import { LandingPage } from "./landing/LandingPage";
 import { Workspace } from "./Workspace";
 
 export function Gate() {

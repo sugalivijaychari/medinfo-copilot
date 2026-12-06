@@ -28,6 +28,8 @@ async function json<T>(res: Response): Promise<T> {
 
 // The Swagger UI page the API serves about itself. Anyone may open it.
 export const API_REFERENCE = "/api/docs";
+// The OpenAPI document that page is drawn from, for tools that read it.
+export const API_SCHEMA = "/api/openapi.json";
 
 const asJson = { method: "POST", headers: { "Content-Type": "application/json" } };
 

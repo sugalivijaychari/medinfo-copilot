@@ -40,6 +40,16 @@ Labels can also be added with **Upload a label PDF** on the **Label library** sc
 The assistant needs the API key. Without it, or when the model declines or fails, the chat
 shows an error that says why. Nothing stands in for a real answer.
 
+## The landing page
+
+The page at `/` explains the product before anyone has access: a picture of a cited answer
+with the label page beside it, the five steps of a turn, how routing keeps the compliance
+decisions in code, the screens of the workspace, the API, and common questions. The access
+card sits in the opening section, and every **Request access** button brings it into view.
+The label and passage counts are read from `/api/health`, and the drug facts the picture
+shows are quoted from the ELIQUIS label, section 2.1, page 2. Each section is one file in
+`frontend/src/landing/`.
+
 ## The presentation
 
 The site carries its own 15-slide walkthrough of the product and how it is built, at
@@ -155,8 +165,9 @@ backend/scripts/         fetch_labels, eval, reset_demo
 setup.sh start.sh run.sh install, start both halves, run a backend command
 backend/eval/            golden.json (questions)
 backend/tests/           tests; a fictional label and a scripted stand-in for Claude
-frontend/src/            access (landing page), shell (sidebar), overview, chat, cases, audit,
-                         library, ui (parts the screens share), deck (the slides)
+frontend/src/            landing (the public page), access (the access card), shell (sidebar),
+                         overview, chat, cases, audit, library, ui (parts the screens share),
+                         deck (the slides)
 infra/                   Terraform for AWS; docs/aws-deployment.md is the walkthrough
 ```
 

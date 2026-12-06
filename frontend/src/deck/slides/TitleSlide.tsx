@@ -1,8 +1,8 @@
 // Slide 1: what the project is, in one sentence and one picture.
 import { arrowHead, lineEndFor, roundedPath, type Point } from "../diagram/geometry";
-import { Logo } from "../Logo";
+import { BUILT_WITH } from "../../stack";
+import { Logo } from "../../ui/Logo";
 
-const BUILT_WITH = ["Python · FastAPI", "React · TypeScript", "Claude API with citations", "BM25 + embeddings", "AWS · Terraform"];
 // The answer and the page are drawn as bars: what they say is not the point of this slide.
 const ANSWER_LINES = ["100%", "92%"];
 const PAGE_LINES = [0, 1, 2, 3, 4, 5, 6, 7, 8];

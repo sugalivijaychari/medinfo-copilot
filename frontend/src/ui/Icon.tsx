@@ -1,4 +1,4 @@
-// The small line drawings used inside diagram boxes, all on a 24 by 24 grid.
+// The small line drawings used in the slides' diagrams and on the landing page, all on a 24 by 24 grid.
 import type { ReactNode } from "react";
 
 export type IconName =
@@ -15,7 +15,21 @@ export type IconName =
   | "search"
   | "check"
   | "cross"
-  | "lock";
+  | "lock"
+  | "arrow"
+  | "external"
+  | "info"
+  | "plus"
+  | "alert"
+  | "branch"
+  | "chat"
+  | "clipboard"
+  | "shield"
+  | "inbox"
+  | "list"
+  | "pulse"
+  | "book"
+  | "slides";
 
 const DRAWINGS: Record<IconName, ReactNode> = {
   person: (
@@ -81,6 +95,67 @@ const DRAWINGS: Record<IconName, ReactNode> = {
       <path d="M8 11V8a4 4 0 0 1 8 0v3" />
     </>
   ),
+  arrow: <path d="M5 12h14M13 6l6 6-6 6" />,
+  external: <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />,
+  info: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11v5M12 8h.01" />
+    </>
+  ),
+  plus: <path d="M12 5v14M5 12h14" />,
+  alert: (
+    <>
+      <path d="M12 4l9 16H3z" />
+      <path d="M12 10v4M12 17h.01" />
+    </>
+  ),
+  branch: (
+    <>
+      <circle cx="6" cy="5" r="2.5" />
+      <circle cx="18" cy="5" r="2.5" />
+      <circle cx="12" cy="19" r="2.5" />
+      <path d="M6 7.5v1a3 3 0 0 0 3 3h6a3 3 0 0 0 3-3v-1M12 11.5v5" />
+    </>
+  ),
+  chat: (
+    <>
+      <path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" />
+      <path d="M8 9h8M8 12.5h5" />
+    </>
+  ),
+  clipboard: (
+    <>
+      <rect x="5" y="4" width="14" height="17" rx="2" />
+      <path d="M9 3h6v3H9zM9 13l2 2 4-4" />
+    </>
+  ),
+  shield: (
+    <>
+      <path d="M12 3l7 3v5c0 4.5-3 8.4-7 10-4-1.6-7-5.5-7-10V6z" />
+      <path d="M9 12l2 2 4-4" />
+    </>
+  ),
+  inbox: (
+    <>
+      <path d="M4 13l2.5-8h11l2.5 8v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z" />
+      <path d="M4 13h4.5l1.5 2.5h4l1.5-2.5H20" />
+    </>
+  ),
+  list: <path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" />,
+  pulse: <path d="M3 12h4l2.5-6 5 12 2.5-6h4" />,
+  book: (
+    <>
+      <path d="M5 5.5A2.5 2.5 0 0 1 7.5 3H19v15H7.5A2.5 2.5 0 0 0 5 20.5z" />
+      <path d="M5 20.5A2.5 2.5 0 0 1 7.5 18H19v3H7.5M9 7.5h6" />
+    </>
+  ),
+  slides: (
+    <>
+      <rect x="3" y="4" width="18" height="12" rx="1.5" />
+      <path d="M12 16v4M8 20h8M10 8.5l4 1.5-4 1.5z" />
+    </>
+  ),
 };
 
 export function Icon({ name, size = 20, colour = "currentColor" }: { name: IconName; size?: number; colour?: string }) {
@@ -90,6 +165,7 @@ export function Icon({ name, size = 20, colour = "currentColor" }: { name: IconN
       width={size}
       height={size}
       className="shrink-0"
+      aria-hidden="true"
       fill="none"
       stroke={colour}
       strokeWidth={2}
