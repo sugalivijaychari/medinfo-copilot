@@ -11,6 +11,7 @@ from .schemas.cases import Case, CaseUpdate
 from .schemas.chat import ChatRequest
 from .schemas.common import problem
 from .schemas.stream import ChatEvent, EventStream
+from .streaming import SECONDS_BETWEEN_KEEP_ALIVES, kept_alive
 
 router = APIRouter(prefix="/api", responses=NEEDS_ACCESS)
 MOST_AUDIT_ROWS = 500
@@ -20,7 +21,10 @@ STREAM = ("A stream of server-sent events. Each is `event: <name>`, then `data: 
           "line; the schema pairs every event name with the JSON it carries. They arrive in this order: "
           "`status` and `triage`, a `case` for each case opened, `status` and `sources`, `status` and "
           "then `block`, `text` and `citation` as the answer is written, and `done`. When a step fails, "
-          "an `error` takes the place of everything that would have followed, and `done` still comes last.")
+          "an `error` takes the place of everything that would have followed, and `done` still comes last. "
+          f"A step that runs quiet for {SECONDS_BETWEEN_KEEP_ALIVES} seconds, such as the model thinking "
+          "before it writes, sends a comment line, `: still working`, so the connection is never silent "
+          "for long.")
 
 
 @router.post("/chat", tags=["Chat"], summary="Ask the assistant", response_class=EventStream,
@@ -51,7 +55,7 @@ async def chat(request: ChatRequest, visitor: AccessRequest = Depends(visitor_wi
     conversation = f"{visitor.id}:{request.conversation_id}"
     events = pipeline.run_chat(request.message.strip(), history, request.audience, conversation)
     # "X-Accel-Buffering: no" keeps a reverse proxy from holding the stream back.
-    return EventStream(events, headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+    return EventStream(kept_alive(events), headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
 @router.get("/cases", tags=["Review queue"], summary="List the cases", response_model=list[Case],

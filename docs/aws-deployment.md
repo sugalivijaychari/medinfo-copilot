@@ -276,7 +276,7 @@ and you are let in at once, with no question limit and with the right to remove 
 | "Email address is not verified" in the logs | SES is still in the sandbox and the recipient is not verified (step 6). |
 | A blank white page after `./deploy.sh site` | The page being served names files from an older build. `./deploy.sh site` now ends by comparing the live page with the one just built and fails if they differ; run it again and read what it prints. |
 | An approved visitor is asked to sign in again | They opened the site in a different browser than the one they asked from. The access lives in a cookie. |
-| An answer stops mid-way | CloudFront closes a connection that is silent for 60 seconds. Ask again; if it repeats, lower `MEDINFO_ANSWER_EFFORT`. |
+| An answer stops mid-way | The API restarted while it was answering, as it does during `./deploy.sh api` and `./deploy.sh labels`, or the network dropped. Ask again. A model that thinks for a long time is not the cause: while it does, the API sends a comment line well within CloudFront's 60-second limit for a silent connection. |
 
 ## What I would add for real use
 
