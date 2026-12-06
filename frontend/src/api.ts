@@ -10,6 +10,7 @@ import type {
   Highlight,
   Overview,
   StreamEvent,
+  UploadStep,
 } from "./types";
 
 async function json<T>(res: Response): Promise<T> {
@@ -49,11 +50,7 @@ export const access = {
 export const api = {
   health: () => fetch("/api/health").then((r) => json<Health>(r)),
   documents: () => fetch("/api/documents").then((r) => json<DocumentInfo[]>(r)),
-  upload: (file: File) => {
-    const body = new FormData();
-    body.append("file", file);
-    return fetch("/api/documents", { method: "POST", body }).then((r) => json<DocumentInfo>(r));
-  },
+  upload: uploadLabel,
   remove: (id: string) => fetch(`/api/documents/${id}`, { method: "DELETE" }).then((r) => json<unknown>(r)),
   highlight: (docId: string, page: number, quote: string, chunkId?: number) => {
     const params = new URLSearchParams({ page: String(page), q: quote.slice(0, 1500) });
@@ -71,19 +68,8 @@ export const api = {
   overview: () => fetch("/api/overview").then((r) => json<Overview>(r)),
 };
 
-/** POST /api/chat and deliver each server-sent event as it arrives. */
-export async function streamChat(
-  body: { message: string; history: { role: string; content: string }[]; audience: Audience; conversation_id: string },
-  onEvent: (e: StreamEvent) => void,
-  signal?: AbortSignal,
-): Promise<void> {
-  const res = await fetch("/api/chat", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-    signal,
-  });
-  if (!res.ok) await json(res); // throws with the server's own reason, e.g. no questions left
+/** Deliver each server-sent event of a reply as it arrives. Comment lines, the keep-alives, carry no data. */
+async function readEvents(res: Response, onEvent: (event: string, data: unknown) => void): Promise<void> {
   if (!res.body) throw new Error("The server sent no stream.");
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
@@ -102,7 +88,49 @@ export async function streamChat(
         if (line.startsWith("event: ")) event = line.slice(7).trim();
         else if (line.startsWith("data: ")) data += line.slice(6);
       }
-      if (data) onEvent({ event, data: JSON.parse(data) } as StreamEvent);
+      if (data) onEvent(event, JSON.parse(data));
     }
   }
+}
+
+/** POST /api/chat and deliver each server-sent event as it arrives. */
+export async function streamChat(
+  body: { message: string; history: { role: string; content: string }[]; audience: Audience; conversation_id: string },
+  onEvent: (e: StreamEvent) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  const res = await fetch("/api/chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal,
+  });
+  if (!res.ok) await json(res); // throws with the server's own reason, e.g. no questions left
+  await readEvents(res, (event, data) => onEvent({ event, data } as StreamEvent));
+}
+
+const CUT_OFF =
+  "The connection closed before the label was stored. Reload the library to see whether it was added.";
+
+/** POST /api/documents, reporting each step the server announces, and return the stored label. */
+async function uploadLabel(file: File, onStep: (step: UploadStep) => void): Promise<DocumentInfo> {
+  const body = new FormData();
+  body.append("file", file);
+  const res = await fetch("/api/documents", { method: "POST", body });
+  if (!res.ok) await json(res); // too large, not a PDF, or no access: the server's own reason
+  // Set from inside the callback, which TypeScript cannot follow: the cast keeps it from assuming null.
+  let stored = null as DocumentInfo | null;
+  let failure = "";
+  try {
+    await readEvents(res, (event, data) => {
+      if (event === "progress") onStep(data as UploadStep);
+      else if (event === "label") stored = data as DocumentInfo;
+      else if (event === "error") failure = (data as { message: string }).message;
+    });
+  } catch (error) {
+    throw new Error(`${CUT_OFF} (${(error as Error).message})`);
+  }
+  if (failure) throw new Error(failure);
+  if (!stored) throw new Error(CUT_OFF);
+  return stored;
 }

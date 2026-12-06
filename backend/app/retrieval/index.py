@@ -6,6 +6,7 @@ The index is rebuilt in memory from SQLite whenever the library changes.
 """
 import threading
 from dataclasses import dataclass, field
+from typing import Callable
 
 import numpy as np
 from rank_bm25 import BM25Okapi
@@ -13,11 +14,13 @@ from rank_bm25 import BM25Okapi
 from .. import config
 from ..labels.model import Chunk, ParsedLabel, Passage
 from ..store import documents
-from .embedder import Embedder
+from .embedder import PASSAGES_PER_BATCH, Embedder
 from .tokens import passage_for_indexing, text_for_indexing, tokenize
 
 RANK_FUSION_CONSTANT = 60  # the usual k of Reciprocal Rank Fusion: score = sum of 1 / (k + rank)
 CANDIDATES_PER_RANKING = 40
+
+EmbeddingProgress = Callable[[int, int], None]  # (passages embedded so far, passages in all)
 
 
 @dataclass(frozen=True)
@@ -58,15 +61,21 @@ class HybridIndex:
     def passages(self) -> list[Passage]:
         return self._snapshot.passages
 
-    def embed_chunks(self, label: ParsedLabel) -> None:
-        """Fill in each chunk's embedding before the label is stored."""
+    def embed_chunks(self, label: ParsedLabel, progress: EmbeddingProgress) -> None:
+        """Fill in each chunk's embedding before the label is stored. `progress` hears the count
+        before the first batch and after every batch."""
         if not self.uses_embeddings or not label.chunks:
             return
         product_name = f"{label.brand} ({label.generic})" if label.generic else label.brand
         texts = [text_for_indexing(product_name, chunk.section_title, chunk.text) for chunk in label.chunks]
+        total = len(texts)
+        progress(0, total)
+        vectors = self.embedder.passage_vectors(texts)
         chunk: Chunk
-        for chunk, vector in zip(label.chunks, self.embedder.embed_passages(texts)):
+        for done, (chunk, vector) in enumerate(zip(label.chunks, vectors), start=1):
             chunk.embedding = vector.tobytes()
+            if done % PASSAGES_PER_BATCH == 0 or done == total:
+                progress(done, total)
 
     def _vectors(self, stored: list[tuple[Passage, bytes | None]]) -> np.ndarray | None:
         """The embedding matrix, embedding first any passage stored without one."""

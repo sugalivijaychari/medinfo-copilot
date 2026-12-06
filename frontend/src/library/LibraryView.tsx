@@ -1,6 +1,7 @@
 // The label library as a table: what is loaded, how much of it, and how well it was read.
-import type { DocumentInfo } from "../types";
+import type { DocumentInfo, UploadStep } from "../types";
 import { PageHeader } from "../ui/PageHeader";
+import { UploadStatus } from "./UploadStatus";
 
 const HEAD = "whitespace-nowrap px-4 py-2.5 font-semibold";
 // Columns that give way when the label viewer is open beside the table.
@@ -10,6 +11,7 @@ const NUMBER = `${WHEN_WIDE} px-4 py-3 text-right tabular-nums text-slate-700`;
 export function LibraryView({
   documents,
   uploading,
+  step,
   notice,
   onUpload,
   onOpen,
@@ -17,6 +19,7 @@ export function LibraryView({
 }: {
   documents: DocumentInfo[];
   uploading: string; // the name of the file being indexed, if any
+  step: UploadStep | null; // how far the server has got with it
   notice: string;
   onUpload: () => void;
   onOpen: (document: DocumentInfo) => void;
@@ -41,11 +44,7 @@ export function LibraryView({
 
       <div className="scroll-slim @container flex-1 overflow-auto">
         <div className="mx-auto max-w-6xl space-y-4 px-8 py-6">
-          {uploading && (
-            <div className="flex items-center gap-2 rounded-lg border border-line bg-white px-4 py-3 text-sm text-slate-700">
-              <span className="h-2 w-2 animate-pulse rounded-full bg-amber-500" /> Reading and indexing {uploading}…
-            </div>
-          )}
+          {uploading && <UploadStatus file={uploading} step={step} />}
           {notice && <div className="rounded-lg border border-line bg-white px-4 py-3 text-sm text-slate-700">{notice}</div>}
           {documents.length === 0 && !uploading ? (
             <p className="py-10 text-sm text-slate-500">No labels are loaded. Upload a prescribing-information PDF to start asking questions.</p>

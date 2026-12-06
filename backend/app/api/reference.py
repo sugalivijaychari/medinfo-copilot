@@ -53,6 +53,20 @@ real. Asking the assistant uses one of your questions, and updating a case chang
 | Answer | The answer is written from those passages only | `status`, `block`, `text`, `citation` |
 | Record | The whole turn is written to the audit trail | `done` |
 
+## Adding a label
+
+`POST /api/documents` checks the file's size and type, then streams its work the same way,
+because a long label can take minutes to index on a small server.
+
+| Step | What happens | Events |
+|---|---|---|
+| Read | The PDF is cut into passages by label section | `progress` (`reading`) |
+| Embed | Each passage becomes a vector for search by meaning | `progress` (`embedding`, after each batch) |
+| Index | The passages are stored and search is rebuilt | `progress` (`indexing`), then `label` |
+
+A label that cannot be added, such as a scan with no text, ends the stream with an `error`
+that says why.
+
 ## Errors
 
 Every refused or failed call answers with the same body, `{{"detail": "the reason"}}`, worded so
@@ -66,7 +80,7 @@ validation (`422`): there `detail` is a list that names each field at fault.
 | `403` | Signed in, but access is not open, or the route is the owner's alone |
 | `404` | No such case or label, or it belongs to another visitor |
 | `413`, `415` | An uploaded file is too large, or is not a PDF |
-| `422` | A field is missing or malformed, or an uploaded PDF has no text |
+| `422` | A field is missing or malformed |
 | `429` | Every question of this access has been used |
 | `503` | An email could not be sent; the call can be repeated |
 
