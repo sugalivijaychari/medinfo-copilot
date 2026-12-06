@@ -10,6 +10,7 @@ from fastapi.routing import APIRoute
 
 from .. import config
 from .guards import SESSION_COOKIE
+from .streaming import SECONDS_BETWEEN_KEEP_ALIVES
 
 TITLE = "MedInfo Copilot API"
 VERSION = "0.1.0"
@@ -52,6 +53,11 @@ real. Asking the assistant uses one of your questions, and updating a case chang
 | Retrieve | Search finds the label passages the answer may use | `status`, `sources` |
 | Answer | The answer is written from those passages only | `status`, `block`, `text`, `citation` |
 | Record | The whole turn is written to the audit trail | `done` |
+
+While a step runs quiet, such as the model thinking before it writes, a comment line,
+`: still working`, comes every {SECONDS_BETWEEN_KEEP_ALIVES} seconds, so that nothing between
+the browser and the server closes the connection as idle. Readers of server-sent events skip
+comment lines.
 
 ## Adding a label
 
