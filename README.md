@@ -35,7 +35,10 @@ Prerequisites: Python 3.12, Node 20+.
 ```
 
 Open http://localhost:5173. The scripts are bash: on Windows run them in Git Bash.
-Labels can also be added with **Upload a label PDF** on the **Label library** screen.
+Labels can also be added with **Upload a label PDF** on the **Label library** screen. The
+server streams each step back (reading, embedding with a count of passages, indexing), so a
+long label shows its progress instead of waiting in silence; on the small server that takes
+a few minutes.
 
 The assistant needs the API key. Without it, or when the model declines or fails, the chat
 shows an error that says why. Nothing stands in for a real answer.
