@@ -12,6 +12,29 @@ p{{line-height:1.5;color:#475569}}button{{background:#0f766e;color:#fff;border:0
 padding:10px 18px;font-size:15px;cursor:pointer}}</style></head><body><main>{body}</main></body></html>"""
 
 
+# Behind CloudFront the API is a Lambda function URL that only CloudFront may call. CloudFront signs
+# each request for it but does not read a body to sign it, so the page sends the body's SHA-256 in
+# x-amz-content-sha256. Without scripts the form still posts plainly, which a laptop accepts.
+SEND_WITH_BODY_HASH = """<script>
+document.querySelector("form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.target, button = form.querySelector("button");
+  button.disabled = true;
+  try {
+    const body = new URLSearchParams(new FormData(form)).toString();
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(body));
+    const hash = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+    const reply = await fetch(form.action, {method: "POST", body, headers: {
+      "Content-Type": "application/x-www-form-urlencoded", "x-amz-content-sha256": hash}});
+    document.open(); document.write(await reply.text()); document.close();
+  } catch (error) {
+    button.disabled = false;
+    form.insertAdjacentHTML("beforeend", "<p>The decision could not be sent. Try again.</p>");
+  }
+});
+</script>"""
+
+
 def _person(request: AccessRequest) -> str:
     return (f"<p><b>{escape(request.full_name)}</b><br>{escape(request.email)}<br>"
             f"{escape(request.company)}</p>")
@@ -24,7 +47,7 @@ def confirm_page(request: AccessRequest, token: str, decision: str) -> str:
     form = (f'<form method="post" action="/api/access/decide">'
             f'<input type="hidden" name="token" value="{escape(token)}">'
             f'<input type="hidden" name="decision" value="{escape(decision)}">'
-            f"<button>{verb} this request</button></form>")
+            f"<button>{verb} this request</button></form>{SEND_WITH_BODY_HASH}")
     return PAGE.format(body=f"<h1>{verb} access?</h1>{_person(request)}{form}")
 
 

@@ -1,5 +1,7 @@
 """The access flow through the real API: ask, verify the email, wait for the owner, use it."""
+import hashlib
 import re
+from urllib.parse import urlencode
 
 import pytest
 from fastapi.testclient import TestClient
@@ -66,6 +68,19 @@ def test_opening_the_link_alone_decides_nothing(outbox):
     client.get(f"/api/access/decide?token={token}&decision=approve")
     assert client.get("/api/access/me").json()["status"] == "pending"
     assert client.get("/api/access/decide?token=forged.signature&decision=approve").status_code == 400
+
+
+def test_the_decision_page_sends_its_body_hash_for_cloudfront(outbox):
+    client = TestClient(app)
+    ask_and_verify(client, outbox, "hashed@example.test")
+    token = A_DECISION_TOKEN.search(outbox[-1][2]).group(1)
+    page = client.get(f"/api/access/decide?token={token}&decision=approve").text
+    assert '"x-amz-content-sha256": hash' in page
+    body = urlencode({"token": token, "decision": "approve"})  # what the page's script sends
+    reply = client.post("/api/access/decide", content=body, headers={
+        "Content-Type": "application/x-www-form-urlencoded",
+        "x-amz-content-sha256": hashlib.sha256(body.encode()).hexdigest()})
+    assert "Access approved" in reply.text
 
 
 def test_a_declined_visitor_stays_out(outbox):
