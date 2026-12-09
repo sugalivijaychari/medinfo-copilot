@@ -280,10 +280,12 @@ The server keeps running and serving until the switch below, and switching back 
 variable. The two do not share data: the function starts with an empty database, and labels
 are indexed into it again from the public PDFs.
 
-1. **Release the image first.** The function is created from it.
+1. **Release the code first, both parts.** The function is created from the image, and the
+   server restarts on it too, so the interface must change with it: the new API takes label
+   files in three steps, which the old interface does not know.
 
    ```sh
-   ./deploy.sh api
+   ./deploy.sh
    ```
 
 2. **Create the new pieces.** The plan must say **13 to add, 0 to change, 0 to destroy**. If
