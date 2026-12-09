@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from . import config
-from .api import access as access_routes, activity, documents as document_routes, reference, service
+from .api import access as access_routes, activity, documents as document_routes, reference, service, uploads
 from .retrieval.index import index
 from .store import connection
 
@@ -41,5 +41,6 @@ app.add_middleware(CORSMiddleware, allow_origins=FRONTEND_ORIGINS, allow_methods
                    allow_headers=["*"])
 app.include_router(access_routes.router)
 app.include_router(activity.router)
+app.include_router(uploads.router)
 app.include_router(document_routes.router)
 app.include_router(service.router)
