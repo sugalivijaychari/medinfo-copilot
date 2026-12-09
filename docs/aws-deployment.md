@@ -288,8 +288,10 @@ are indexed into it again from the public PDFs.
    ./deploy.sh
    ```
 
-2. **Create the new pieces.** The plan must say **13 to add, 0 to change, 0 to destroy**. If
-   it wants to change the distribution or the server, stop and do not approve.
+2. **Create the new pieces.** The plan must say **1 to import, 13 to add, 0 to change, 0 to
+   destroy**. The import records the site bucket's lifecycle rule, which was first added by
+   hand; the first apply of this change imports it, and later plans no longer list it. If the
+   plan wants to change the distribution or the server, stop and do not approve.
 
    ```sh
    terraform -chdir=infra apply
