@@ -7,6 +7,11 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
+# Git Bash on Windows rewrites any argument that starts with "/" into a Windows path, which
+# would turn "/api/health" into "C:/Program Files/Git/api/health". This switches that off; it
+# does nothing on macOS or Linux.
+export MSYS_NO_PATHCONV=1
+
 # shellcheck source=scripts/environment.sh
 source scripts/environment.sh
 python="$PWD/$PYTHON"
