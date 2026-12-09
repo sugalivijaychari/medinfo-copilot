@@ -174,6 +174,7 @@ def _audit_entry(turn: Turn) -> dict[str, Any]:
 async def run_chat(message: str, history: list[dict[str, str]], audience: str,
                    conversation_id: str) -> AsyncIterator[str]:
     """Run one turn, yielding server-sent events. The last one is always "done"."""
+    await run_in_threadpool(index.refresh)
     turn = Turn(message, history, audience, conversation_id, documents.list_documents())
     try:
         for step in (_screen, _retrieve, _answer):
