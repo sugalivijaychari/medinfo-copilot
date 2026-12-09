@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 # Put the current code on AWS. Needs the AWS CLI, Docker and the infrastructure from infra/.
-#   ./deploy.sh            build and release both the API and the interface
-#   ./deploy.sh api        only the API container
-#   ./deploy.sh site       only the interface
-#   ./deploy.sh labels     download the public labels on the server and index them
-#                          (name some, as in "labels sprycel hydrea", to fetch only those)
-#   ./deploy.sh logs       the last lines the API wrote on the server
+#   ./deploy.sh                  build and release both the API and the interface
+#   ./deploy.sh api              only the API: the Lambda function, and the server while it runs
+#   ./deploy.sh site             only the interface
+#   ./deploy.sh schema           create the function's tables and database role (once)
+#   ./deploy.sh labels           download the public labels on the server and index them
+#                                (name some, as in "labels sprycel hydrea", to fetch only those)
+#   ./deploy.sh function-labels  the same for the function, indexed from this machine
+#   ./deploy.sh logs             the last lines the API wrote on the server
+#   ./deploy.sh function-logs    the function's logs from the last half hour
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -54,15 +57,44 @@ on_server() {
 }
 
 release_api() {
-  local repository
+  local repository tag function
   repository=$(output image_repository)
-  echo "Building the API image"
-  docker build --platform linux/amd64 --tag "$repository:latest" backend
+  # Each image is also named by its commit, so the function runs exactly the one built here.
+  tag=$(git rev-parse --short HEAD)
+  if [ -n "$(git status --porcelain)" ]; then tag="$tag-modified"; fi
+  echo "Building the API image $tag"
+  docker build --platform linux/amd64 --tag "$repository:latest" --tag "$repository:$tag" backend
   aws ecr get-login-password --region "$region" \
     | docker login --username AWS --password-stdin "${repository%%/*}"
   docker push "$repository:latest"
+  docker push "$repository:$tag"
+  # The function exists once infra/function.tf has been applied.
+  if function=$(output function_name 2>/dev/null); then
+    echo "Pointing the function at $tag"
+    aws lambda update-function-code --region "$region" --function-name "$function" \
+      --image-uri "$repository:$tag" --query LastUpdateStatus --output text
+    aws lambda wait function-updated --region "$region" --function-name "$function"
+  fi
   echo "Restarting the API on the server"
   on_server "systemctl restart medinfo"
+}
+
+# Run a script from backend/scripts on this machine against the function's database. It signs in
+# as the database's admin role, so the AWS identity here needs dsql:DbConnectAdmin.
+as_the_function() {
+  MEDINFO_DSQL_ENDPOINT=$(output dsql_endpoint) MEDINFO_DSQL_USER=admin \
+    MEDINFO_LABEL_BUCKET=$(output label_bucket) AWS_REGION="$region" ./run.sh "$@"
+}
+
+# Index labels into the function's database and bucket. The embedding model runs here, and the
+# downloads go to a scratch folder. Each copy of the function reads the new labels by itself.
+function_labels() {
+  local scratch
+  scratch=$(mktemp -d)
+  # Python on Windows needs the folder as a Windows path; cygpath only exists in Git Bash.
+  if command -v cygpath >/dev/null; then scratch=$(cygpath --mixed "$scratch"); fi
+  MEDINFO_DATA_DIR="$scratch" as_the_function fetch_labels "$@"
+  rm -rf "$scratch"
 }
 
 release_site() {
@@ -122,6 +154,9 @@ case "${1:-all}" in
     done
     on_server "docker exec medinfo python scripts/fetch_labels.py $* && systemctl restart medinfo" ;;
   logs) on_server "docker logs --tail 60 medinfo 2>&1" ;;
-  *) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+  schema) as_the_function create_schema "$(output function_role_arn)" ;;
+  function-labels) shift || true; function_labels "$@" ;;
+  function-logs) aws logs tail "/aws/lambda/$(output function_name)" --region "$region" --since 30m ;;
+  *) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac
 echo "Done: $(output site_url)"
