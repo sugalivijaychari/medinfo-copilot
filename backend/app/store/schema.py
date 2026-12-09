@@ -118,7 +118,10 @@ DSQL_STATEMENTS = [
 # The database role the API signs in as on AWS. It reads and writes rows; only the admin role,
 # used once by scripts/create_schema.py, can change the tables.
 API_ROLE = "medinfo_api"
+TABLES = ["documents", "chunks", "cases", "audit", "access_requests"]
+ROW_PRIVILEGES = ["SELECT", "INSERT", "UPDATE", "DELETE"]
+# No grant on the schema itself: DSQL treats "public" as a system entity and refuses one with
+# "feature not supported on system entity". create_schema.py checks the role can use it anyway.
 API_ROLE_STATEMENTS = [
-    f"GRANT USAGE ON SCHEMA public TO {API_ROLE}",
-    f"GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO {API_ROLE}",
+    f"GRANT {', '.join(ROW_PRIVILEGES)} ON {', '.join(TABLES)} TO {API_ROLE}",
 ]

@@ -42,6 +42,19 @@ def add_api_role(connection, role_arn: str) -> None:
         run(connection, f"AWS IAM GRANT {role} TO '{role_arn}'")
     for statement in schema.API_ROLE_STATEMENTS:
         run(connection, statement)
+    _check_api_role(connection)
+
+
+def _check_api_role(connection) -> None:
+    """Stop unless the role can use the schema and read and write every table."""
+    role = schema.API_ROLE
+    tests = [f"has_schema_privilege('{role}', 'public', 'USAGE')"] + [
+        f"has_table_privilege('{role}', '{table}', '{privilege}')"
+        for table in schema.TABLES for privilege in schema.ROW_PRIVILEGES]
+    row = connection.execute(f"SELECT {' AND '.join(tests)} AS allowed").fetchone()
+    if not row["allowed"]:
+        sys.exit(f"{role} is missing a right it needs: {', '.join(tests)}")
+    print(f"  checked: {role} can use the schema and read and write {', '.join(schema.TABLES)}")
 
 
 def main() -> None:
