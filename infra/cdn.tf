@@ -1,5 +1,5 @@
-# The front door: CloudFront serves the interface from S3 and passes /api/* to the server,
-# all under one HTTPS address.
+# The front door: CloudFront serves the interface from S3 and passes /api/* to the API, on the
+# server or as a Lambda function (var.api_origin), all under one HTTPS address.
 
 # CloudFront only accepts certificates issued in us-east-1, so these two use that provider.
 resource "aws_acm_certificate" "site" {
@@ -68,6 +68,25 @@ resource "aws_cloudfront_distribution" "site" {
     }
   }
 
+  # The API as a Lambda function, through its function URL. CloudFront signs every request
+  # for it (origin access control), so the URL answers nobody else.
+  dynamic "origin" {
+    for_each = var.api_origin == "function" ? [local.function_url_host] : []
+    content {
+      origin_id                = "function"
+      domain_name              = origin.value
+      origin_access_control_id = aws_cloudfront_origin_access_control.api.id
+
+      custom_origin_config {
+        http_port              = 80
+        https_port             = 443
+        origin_protocol_policy = "https-only"
+        origin_ssl_protocols   = ["TLSv1.2"]
+        origin_read_timeout    = 60 # long steps send a keep-alive every 15 seconds
+      }
+    }
+  }
+
   # Everything that is not the API: the built interface, cached at the edge.
   default_cache_behavior {
     target_origin_id       = "site"
@@ -79,10 +98,11 @@ resource "aws_cloudfront_distribution" "site" {
   }
 
   # The API: never cached, cookies and bodies passed through, and not compressed, because
-  # compression would hold back the answer's stream.
+  # compression would hold back the answer's stream. Every header but Host goes along,
+  # including the body's hash the interface sends for the function URL's signature.
   ordered_cache_behavior {
     path_pattern             = "/api/*"
-    target_origin_id         = "api"
+    target_origin_id         = var.api_origin == "function" ? "function" : "api"
     viewer_protocol_policy   = "https-only"
     allowed_methods          = ["GET", "HEAD", "OPTIONS", "PUT", "POST", "PATCH", "DELETE"]
     cached_methods           = ["GET", "HEAD"]

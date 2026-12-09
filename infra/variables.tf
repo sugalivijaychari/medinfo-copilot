@@ -51,3 +51,14 @@ variable "server_serves_site" {
   type        = bool
   default     = null
 }
+
+variable "api_origin" {
+  description = "Where CloudFront sends /api/*: \"server\", the EC2 instance, or \"function\", the Lambda function in function.tf. Move to function once the function has been checked; moving back is the way to roll back. Needs use_cloudfront = true."
+  type        = string
+  default     = "server"
+
+  validation {
+    condition     = contains(["server", "function"], var.api_origin)
+    error_message = "api_origin is either \"server\" or \"function\"."
+  }
+}
