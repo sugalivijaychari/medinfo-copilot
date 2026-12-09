@@ -138,9 +138,10 @@ resource "aws_lambda_function" "api" {
   # deploy.sh pushes the image first and points the function at each new release.
   image_uri     = "${aws_ecr_repository.api.repository_url}:latest"
   architectures = ["x86_64"] # the image is built for linux/amd64
-  # Lambda gives CPU in proportion to memory. With this much, the start-up, which loads the
-  # embedding model and the search index, takes a few seconds.
-  memory_size = 3538
+  # Lambda gives CPU in proportion to memory: 1,769 MB is one vCPU. More means a faster start-up,
+  # which loads the embedding model and the search index. 3,008 MB is the most this account
+  # accepts today: CreateFunction refused more, although Lambda's documented limit is 10,240 MB.
+  memory_size = 3008
   timeout     = 900 # adding a long label can take minutes; 15 minutes is Lambda's most
 
   environment {
