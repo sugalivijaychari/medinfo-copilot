@@ -315,8 +315,9 @@ are indexed into it again from the public PDFs.
    ./deploy.sh function-logs                      # the start-up, and any error
    ```
 
-   The first call after a quiet spell starts a fresh copy of the function, which takes a few
-   seconds more than the calls after it.
+   The first call after a quiet spell starts a fresh copy of the function. On the first run
+   this took 6 to 7 seconds, against about 1 second for the calls after it. The very first
+   call after a new image took 48 seconds, because Lambda was still fetching the image.
 
 5. **Switch.** Add `api_origin = "function"` to `infra/terraform.tfvars` and apply. The plan
    must say **0 to add, 1 to change, 0 to destroy**: the distribution, whose `/api/*` now goes
