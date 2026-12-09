@@ -1,6 +1,5 @@
 """Stored labels and their passages."""
 import json
-import sqlite3
 from typing import Any
 
 from ..labels.model import BlockSpan, ParsedLabel, Passage
@@ -9,8 +8,17 @@ from .connection import connect, row_as_dict, timestamp
 
 def list_documents() -> list[dict[str, Any]]:
     with connect() as connection:
-        rows = connection.execute("SELECT * FROM documents ORDER BY brand COLLATE NOCASE").fetchall()
+        rows = connection.execute("SELECT * FROM documents ORDER BY lower(brand), id").fetchall()
     return [row_as_dict(row) for row in rows]
+
+
+def library_version() -> tuple[int, str]:
+    """Changes whenever a label is added, replaced or removed, so each running copy of the API can
+    tell that its search index is out of date. One small query."""
+    with connect() as connection:
+        row = connection.execute(
+            "SELECT COUNT(*) AS labels, COALESCE(MAX(uploaded_at), '') AS newest FROM documents").fetchone()
+    return int(row["labels"]), str(row["newest"])
 
 
 def get_document(document_id: str) -> dict[str, Any] | None:
@@ -49,7 +57,7 @@ def _spans_as_json(spans: list[BlockSpan]) -> str:
     return json.dumps([[span.start, span.end, span.page, *span.rectangle] for span in spans])
 
 
-def _passage_from_row(row: sqlite3.Row) -> Passage:
+def _passage_from_row(row: Any) -> Passage:
     spans = [BlockSpan(start, end, page, (x0, y0, x1, y1))
              for start, end, page, x0, y0, x1, y1 in json.loads(row["spans"])]
     return Passage(

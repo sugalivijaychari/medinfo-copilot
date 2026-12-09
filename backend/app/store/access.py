@@ -1,43 +1,17 @@
 """Stored access requests."""
-import sqlite3
 import uuid
 from datetime import datetime
+from typing import Any
 
 from ..access.model import AccessRequest, now
-from .connection import connect
-
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS access_requests (
-    id TEXT PRIMARY KEY,
-    first_name TEXT NOT NULL,
-    last_name TEXT NOT NULL,
-    email TEXT NOT NULL,
-    company TEXT NOT NULL,
-    status TEXT NOT NULL,
-    is_owner INTEGER NOT NULL DEFAULT 0,
-    code_hash TEXT NOT NULL DEFAULT '',
-    code_expires_at TEXT,
-    code_attempts INTEGER NOT NULL DEFAULT 0,
-    session_hash TEXT NOT NULL DEFAULT '',
-    created_at TEXT NOT NULL,
-    access_expires_at TEXT,
-    questions_asked INTEGER NOT NULL DEFAULT 0
-);
-CREATE INDEX IF NOT EXISTS idx_access_session ON access_requests(session_hash);
-CREATE INDEX IF NOT EXISTS idx_access_email ON access_requests(email, created_at);
-"""
-
-
-def create_table() -> None:
-    with connect() as connection:
-        connection.executescript(SCHEMA)
+from .connection import connect, retried_on_conflict
 
 
 def _time(text: str | None) -> datetime | None:
     return datetime.fromisoformat(text) if text else None
 
 
-def _from_row(row: sqlite3.Row) -> AccessRequest:
+def _from_row(row: Any) -> AccessRequest:
     return AccessRequest(
         id=row["id"], first_name=row["first_name"], last_name=row["last_name"], email=row["email"],
         company=row["company"], status=row["status"], is_owner=bool(row["is_owner"]),
@@ -91,6 +65,7 @@ def count_since(since: datetime, email: str = "") -> int:
         return int(connection.execute(query, values).fetchone()[0])
 
 
+@retried_on_conflict
 def update(request_id: str, **changes: object) -> AccessRequest | None:
     """Set the named columns. Times may be given as datetimes."""
     assignments = ", ".join(f"{column} = ?" for column in changes)
@@ -100,12 +75,14 @@ def update(request_id: str, **changes: object) -> AccessRequest | None:
     return get(request_id)
 
 
+@retried_on_conflict
 def add_wrong_attempt(request_id: str) -> None:
     with connect() as connection:
         connection.execute("UPDATE access_requests SET code_attempts = code_attempts + 1 WHERE id = ?",
                            (request_id,))
 
 
+@retried_on_conflict
 def count_question(request_id: str, allowed: int) -> bool:
     """Use one question if any are left. One statement, so two tabs cannot both take the last."""
     with connect() as connection:

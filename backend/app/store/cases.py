@@ -3,11 +3,12 @@ import json
 from datetime import datetime, timezone
 from typing import Any
 
-from .connection import connect, row_as_dict, timestamp
+from .connection import connect, retried_on_conflict, row_as_dict, timestamp
 
 ID_PREFIX_BY_KIND = {"adverse_event": "AE", "mi_request": "MIR", "product_complaint": "PQC"}
 
 
+@retried_on_conflict
 def create_case(kind: str, product: str, audience: str, conversation_id: str,
                 source_text: str, payload: dict[str, Any]) -> dict[str, Any]:
     """Open a case numbered within its kind, e.g. AE-20261205-0003."""
@@ -40,6 +41,7 @@ def list_cases(conversation_prefix: str = "") -> list[dict[str, Any]]:
     return [row_as_dict(row) for row in rows]
 
 
+@retried_on_conflict
 def update_case(case_id: str, status: str | None, reviewer_notes: str | None) -> dict[str, Any] | None:
     """Change the status, the reviewer's notes, or both."""
     with connect() as connection:

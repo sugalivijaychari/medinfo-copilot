@@ -22,7 +22,7 @@ import pytest  # noqa: E402
 from sample_label import write_sample_label  # noqa: E402
 
 from app import config, library  # noqa: E402
-from app.store import access as access_store, connection  # noqa: E402
+from app.store import connection  # noqa: E402
 
 
 @pytest.fixture(scope="session")
@@ -34,5 +34,4 @@ def sample_pdf() -> Path:
 def sample_document(sample_pdf: Path) -> dict:
     """The sample label added to a fresh library."""
     connection.create_tables()
-    access_store.create_table()
     return library.add_label(sample_pdf, sample_pdf.name)
