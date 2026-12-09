@@ -88,7 +88,8 @@ Asking for access with the owner's address lets you in as soon as the code is en
 ## Deploying
 
 `docs/aws-deployment.md` walks through putting it on AWS with Terraform: CloudFront and S3 for
-the interface, one EC2 server for the API, SES for email. `./deploy.sh` releases a change.
+the interface, the API on one EC2 server or as a Lambda function with Aurora DSQL, SES for
+email. `./deploy.sh` releases a change.
 
 ## How it works
 
@@ -110,7 +111,7 @@ the interface, one EC2 server for the API, SES for email. `./deploy.sh` releases
 | Answers | Claude Opus 5.5 with the **Citations** feature (`app/assistant/`) | The API returns the exact quoted span for each claim, so citations are not something the model can make up. |
 | Guardrails | A separate triage call + routing in code (`app/routing.py`) | The compliance decision is deterministic, logged and testable. It does not depend on the answering model choosing to do the right thing. |
 | Citation viewer | Character range → PDF page + rectangles | Each chunk stores which PDF text block every character came from, so a citation opens the page with the passage highlighted. |
-| Storage | SQLite | Label library, embeddings, case queue and audit trail in one file. |
+| Storage | SQLite, or Aurora DSQL on AWS | Label library, embeddings, case queue and audit trail in one file on a laptop; on Lambda the same tables in Aurora DSQL and the PDFs in S3. |
 | Failures | Shown, never papered over | No API key, a model refusal or a missing embedding model each end the turn with a plain error. |
 
 ## Five-minute demo
@@ -160,7 +161,7 @@ backend/app/retrieval/   BM25 + embeddings + rank fusion
 backend/app/assistant/   prompts, intake triage, cited answer (Claude)
 backend/app/routing.py   which cases a triage result opens
 backend/app/pipeline.py  one chat turn, streamed
-backend/app/store/       SQLite: labels, cases, audit trail, access requests
+backend/app/store/       SQLite or Aurora DSQL: labels, cases, audit trail, access requests; PDFs
 backend/app/access/      the access flow: codes, signed links, emails, sessions
 backend/app/overview.py  the counts on the Overview screen
 backend/app/api/         HTTP routes; schemas/ holds the shapes the API reference shows
