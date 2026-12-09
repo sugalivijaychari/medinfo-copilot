@@ -57,30 +57,37 @@ def _spans_as_json(spans: list[BlockSpan]) -> str:
     return json.dumps([[span.start, span.end, span.page, *span.rectangle] for span in spans])
 
 
-def _passage_from_row(row: Any) -> Passage:
+def _passage_from_row(row: Any, brand: str, generic: str) -> Passage:
     spans = [BlockSpan(start, end, page, (x0, y0, x1, y1))
              for start, end, page, x0, y0, x1, y1 in json.loads(row["spans"])]
     return Passage(
-        chunk_id=row["id"], document_id=row["doc_id"], brand=row["brand"], generic=row["generic"],
+        chunk_id=row["id"], document_id=row["doc_id"], brand=brand, generic=generic,
         section_number=row["section_no"], section_title=row["section_title"],
         first_page=row["page_start"], last_page=row["page_end"], text=row["text"], spans=spans,
     )
 
 
-PASSAGE_QUERY = ("SELECT c.*, d.brand, d.generic FROM chunks c JOIN documents d ON d.id = c.doc_id")
-
-
 def all_passages() -> list[tuple[Passage, bytes | None]]:
-    """Every stored passage with its embedding, in label order."""
+    """Every stored passage with its embedding, in label order.
+
+    The passages and their labels are read apart and matched here. On Aurora DSQL, with 11 labels,
+    the same read written as one sorted join stalled past 300 seconds, the most one transaction
+    may last, although the database ran it in 13 ms. The two plain reads take about 2 seconds.
+    """
     with connect() as connection:
-        rows = connection.execute(f"{PASSAGE_QUERY} ORDER BY c.doc_id, c.ordinal").fetchall()
-    return [(_passage_from_row(row), row["embedding"]) for row in rows]
+        names = {row["id"]: (row["brand"], row["generic"])
+                 for row in connection.execute("SELECT id, brand, generic FROM documents").fetchall()}
+        rows = connection.execute("SELECT * FROM chunks ORDER BY doc_id, ordinal").fetchall()
+    return [(_passage_from_row(row, *names[row["doc_id"]]), row["embedding"])
+            for row in rows if row["doc_id"] in names]
 
 
 def get_passage(chunk_id: int) -> Passage | None:
     with connect() as connection:
-        row = connection.execute(f"{PASSAGE_QUERY} WHERE c.id = ?", (chunk_id,)).fetchone()
-    return _passage_from_row(row) if row else None
+        row = connection.execute(
+            "SELECT c.*, d.brand, d.generic FROM chunks c JOIN documents d ON d.id = c.doc_id"
+            " WHERE c.id = ?", (chunk_id,)).fetchone()
+    return _passage_from_row(row, row["brand"], row["generic"]) if row else None
 
 
 def set_embeddings(embedding_by_chunk_id: dict[int, bytes]) -> None:
