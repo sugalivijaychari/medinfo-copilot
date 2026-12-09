@@ -327,7 +327,8 @@ are indexed into it again from the public PDFs.
 6. **To go back,** set `api_origin = "server"` and apply. Nothing else changes.
 
 7. **Once it has run well for a while,** the server, its address and its disk can be removed
-   in a separate change. Until then `./deploy.sh api` updates both.
+   in a separate change. Until then `./deploy.sh api` updates both. It also calls the function
+   once, so the slow first start of a new image happens before any visitor arrives.
 
 ## Day to day
 

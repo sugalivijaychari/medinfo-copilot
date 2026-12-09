@@ -74,6 +74,10 @@ release_api() {
     aws lambda update-function-code --region "$region" --function-name "$function" \
       --image-uri "$repository:$tag" --query LastUpdateStatus --output text
     aws lambda wait function-updated --region "$region" --function-name "$function"
+    # The first call to a new image took about 45 seconds, and later starts about 6. This
+    # call takes the slow one, so no visitor does.
+    echo "Starting the function once"
+    ./run.sh call_function "$(output function_url)" /api/health
   fi
   echo "Restarting the API on the server"
   on_server "systemctl restart medinfo"
