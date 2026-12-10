@@ -14,8 +14,8 @@ terraform {
   }
 }
 
-# The region everything lives in: the server, the bucket, the image registry, the secrets
-# and the email service.
+# The region everything lives in: the function, the database, the buckets, the image
+# registry, the secrets and the email service.
 provider "aws" {
   region = var.region
 

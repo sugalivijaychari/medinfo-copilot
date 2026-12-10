@@ -1,5 +1,5 @@
-# The front door: CloudFront serves the interface from S3 and passes /api/* to the API, on the
-# server or as a Lambda function (var.api_origin), all under one HTTPS address.
+# The front door: CloudFront serves the interface from S3 and passes /api/* to the Lambda
+# function, all under one HTTPS address.
 
 # CloudFront only accepts certificates issued in us-east-1, so these two use that provider.
 resource "aws_acm_certificate" "site" {
@@ -38,10 +38,7 @@ data "aws_cloudfront_origin_request_policy" "pass_everything" {
   name = "Managed-AllViewerExceptHostHeader"
 }
 
-# Not created while use_cloudfront is false (see variables.tf).
 resource "aws_cloudfront_distribution" "site" {
-  count = var.use_cloudfront ? 1 : 0
-
   enabled             = true
   comment             = "${var.project}: interface and API"
   aliases             = [var.site_domain]
@@ -55,35 +52,19 @@ resource "aws_cloudfront_distribution" "site" {
     origin_access_control_id = aws_cloudfront_origin_access_control.site.id
   }
 
-  origin {
-    origin_id   = "api"
-    domain_name = aws_eip.api.public_dns
-
-    custom_origin_config {
-      http_port              = 8000
-      https_port             = 443
-      origin_protocol_policy = "http-only" # CloudFront to server; visitors always use HTTPS
-      origin_ssl_protocols   = ["TLSv1.2"]
-      origin_read_timeout    = 60 # an answer streams, but the model may think before the first word
-    }
-  }
-
   # The API as a Lambda function, through its function URL. CloudFront signs every request
   # for it (origin access control), so the URL answers nobody else.
-  dynamic "origin" {
-    for_each = var.api_origin == "function" ? [local.function_url_host] : []
-    content {
-      origin_id                = "function"
-      domain_name              = origin.value
-      origin_access_control_id = aws_cloudfront_origin_access_control.api.id
+  origin {
+    origin_id                = "function"
+    domain_name              = local.function_url_host
+    origin_access_control_id = aws_cloudfront_origin_access_control.api.id
 
-      custom_origin_config {
-        http_port              = 80
-        https_port             = 443
-        origin_protocol_policy = "https-only"
-        origin_ssl_protocols   = ["TLSv1.2"]
-        origin_read_timeout    = 60 # long steps send a keep-alive every 15 seconds
-      }
+    custom_origin_config {
+      http_port              = 80
+      https_port             = 443
+      origin_protocol_policy = "https-only"
+      origin_ssl_protocols   = ["TLSv1.2"]
+      origin_read_timeout    = 60 # long steps send a keep-alive every 15 seconds
     }
   }
 
@@ -102,7 +83,7 @@ resource "aws_cloudfront_distribution" "site" {
   # including the body's hash the interface sends for the function URL's signature.
   ordered_cache_behavior {
     path_pattern             = "/api/*"
-    target_origin_id         = var.api_origin == "function" ? "function" : "api"
+    target_origin_id         = "function"
     viewer_protocol_policy   = "https-only"
     allowed_methods          = ["GET", "HEAD", "OPTIONS", "PUT", "POST", "PATCH", "DELETE"]
     cached_methods           = ["GET", "HEAD"]
@@ -122,4 +103,27 @@ resource "aws_cloudfront_distribution" "site" {
     ssl_support_method       = "sni-only"
     minimum_protocol_version = "TLSv1.2_2021"
   }
+}
+
+# The distribution, its bucket policy and the function's two permissions used to be optional,
+# for running on the EC2 server without CloudFront. These keep the existing ones under their
+# new names instead of replacing them.
+moved {
+  from = aws_cloudfront_distribution.site[0]
+  to   = aws_cloudfront_distribution.site
+}
+
+moved {
+  from = aws_s3_bucket_policy.site[0]
+  to   = aws_s3_bucket_policy.site
+}
+
+moved {
+  from = aws_lambda_permission.cloudfront_calls_the_url[0]
+  to   = aws_lambda_permission.cloudfront_calls_the_url
+}
+
+moved {
+  from = aws_lambda_permission.cloudfront_invokes[0]
+  to   = aws_lambda_permission.cloudfront_invokes
 }
