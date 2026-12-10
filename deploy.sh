@@ -31,7 +31,12 @@ release_api() {
     | docker login --username AWS --password-stdin "${repository%%/*}"
   docker push "$repository:latest"
   docker push "$repository:$tag"
-  function=$(output function_name)
+  # On a first set-up the function does not exist yet: it is created from this image, so the
+  # image goes to the registry first (see docs/aws-deployment.md, step 4).
+  if ! function=$(output function_name 2>/dev/null); then
+    echo "The image is in the registry. Create the function next: terraform -chdir=infra apply"
+    return 0
+  fi
   echo "Pointing the function at $tag"
   aws lambda update-function-code --region "$region" --function-name "$function" \
     --image-uri "$repository:$tag" --query LastUpdateStatus --output text
