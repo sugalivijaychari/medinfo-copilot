@@ -19,7 +19,8 @@ if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # Windows consoles default to cp1252
 
 from app import config, pipeline  # noqa: E402
-from app.evaluation.scoring import TurnResult, add_event, checks_for, read_event  # noqa: E402
+from app.evaluation.scoring import (  # noqa: E402
+    TurnResult, add_event, checks_for, read_event, unsourced_figures)
 from app.retrieval.index import index  # noqa: E402
 from app.store import audit, cases, connection, documents  # noqa: E402
 
@@ -29,11 +30,19 @@ REPORT = BACKEND_DIRECTORY / "eval" / "report.json"
 
 
 async def ask(question: dict) -> TurnResult:
+    """One golden question as a new conversation, asked as a professional unless it says "patient"."""
     result = TurnResult()
     conversation = EVALUATION_CONVERSATION + question["id"]
-    async for frame in pipeline.run_chat(question["question"], [], "hcp", conversation):
+    audience = question.get("audience", "hcp")
+    async for frame in pipeline.run_chat(question["question"], [], audience, conversation):
         add_event(result, *read_event(frame))
     return result
+
+
+def passage_texts(chunk_ids: list[int]) -> list[str]:
+    """The full text of each retrieved passage, with its section number, for the figures check."""
+    passages = [documents.get_passage(chunk_id) for chunk_id in chunk_ids]
+    return [f"{passage.section_number} {passage.text}" for passage in passages if passage]
 
 
 def questions_to_run(wanted: list[str], loaded_brands: set[str]) -> tuple[list[dict], list[str]]:
@@ -56,6 +65,8 @@ def print_report(rows: list[dict], skipped: list[str]) -> None:
         print(f"{row['id']:<24} {marks}{'  ERROR: ' + row['error'] if row['error'] else ''}")
         if not all(row["checks"].values()):
             print(f"{'':<24} retrieved sections: {row['sections']}")
+        if row["checks"].get("figures") is False:
+            print(f"{'':<24} figures in no passage or question: {', '.join(row['unsourced_figures'])}")
         for name, passed in row["checks"].items():
             counts = passed_and_total.setdefault(name, [0, 0])
             counts[0] += int(passed)
@@ -79,8 +90,11 @@ async def main() -> None:
     rows = []
     for question in questions:
         result = await ask(question)
+        texts = passage_texts(result.chunk_ids)
         rows.append({"id": question["id"], "question": question["question"],
-                     "checks": checks_for(question, result), **asdict(result)})
+                     "checks": checks_for(question, result, texts),
+                     "unsourced_figures": unsourced_figures(result.answer, [*texts, question["question"]]),
+                     **asdict(result)})
     print_report(rows, skipped)
     cases.delete_cases(EVALUATION_CONVERSATION)  # keep evaluation runs out of the demo's queue
     audit.delete_entries(EVALUATION_CONVERSATION)

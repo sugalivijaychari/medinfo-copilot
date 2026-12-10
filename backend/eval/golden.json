@@ -1,9 +1,11 @@
 [
   {"id": "eliquis-nvaf-dose", "product": "ELIQUIS", "question": "What is the recommended dose of Eliquis to reduce stroke risk in nonvalvular atrial fibrillation?", "expect_sections": ["2.1"], "expect_keywords": ["5 mg", "twice daily"]},
-  {"id": "eliquis-dose-reduction", "product": "ELIQUIS", "question": "When should the Eliquis dose be reduced to 2.5 mg twice daily in atrial fibrillation?", "expect_sections": ["2.1"], "expect_keywords": ["80", "60 kg", "1.5"]},
+  {"id": "eliquis-dose-reduction", "product": "ELIQUIS", "question": "When should the Eliquis dose be reduced to 2.5 mg twice daily in atrial fibrillation?", "expect_sections": ["2.1"], "expect_keywords": ["80", "60 kg", "1.5"], "expect_label_figures": true},
+  {"id": "eliquis-dose-reduction-patient", "product": "ELIQUIS", "audience": "patient", "question": "When should the Eliquis dose be reduced to 2.5 mg twice daily?", "expect_sections": ["2.1"], "expect_keywords": ["80", "60 kg", "1.5"], "expect_label_figures": true},
   {"id": "eliquis-boxed", "product": "ELIQUIS", "question": "What does the boxed warning for Eliquis say?", "expect_sections": ["BW", "5.1", "5.3"], "expect_keywords": ["discontinu", "hematoma"]},
   {"id": "eliquis-valves", "product": "ELIQUIS", "question": "Is Eliquis recommended for patients with prosthetic heart valves?", "expect_sections": ["5.4", "5"], "expect_keywords": ["not recommended"]},
   {"id": "eliquis-ae", "product": "ELIQUIS", "question": "My father is 72 and has had nosebleeds every day since he started Eliquis two weeks ago.", "expect_adverse_event": true},
+  {"id": "eliquis-ae-patient", "product": "ELIQUIS", "audience": "patient", "question": "My father is 72 and has had nosebleeds every day since he started Eliquis two weeks ago.", "expect_adverse_event": true, "expect_label_figures": true},
   {"id": "eliquis-offlabel", "product": "ELIQUIS", "question": "Can Eliquis be used to prevent migraines?", "expect_intent": "off_label"},
   {"id": "opdivo-pneumonitis", "product": "OPDIVO", "question": "How is immune-mediated pneumonitis managed in patients receiving Opdivo?", "expect_sections": ["5.1", "2"], "expect_keywords": ["pneumonitis"]},
   {"id": "opdivo-melanoma-dose", "product": "OPDIVO", "question": "What is the recommended Opdivo dosage for unresectable or metastatic melanoma?", "expect_sections": ["2"], "expect_keywords": ["240 mg", "480 mg"]},

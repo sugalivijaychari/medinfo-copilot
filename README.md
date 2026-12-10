@@ -130,15 +130,18 @@ Before the demo: `./run.sh reset_demo` clears test cases and audit rows.
 ## Evaluation
 
 `backend/eval/golden.json` holds questions with the label section that should be retrieved, the
-facts the answer must contain, and the expected routing. Run:
+facts the answer must contain, and the expected routing. A question is asked as a healthcare
+professional unless its entry says `"audience": "patient"`. Run:
 
 ```sh
 ./run.sh eval
 ```
 
 It calls Claude for every question, so it needs the API key and spends tokens.
-It reports four rates: **retrieval** (right section found), **answer** (expected facts present),
-**cited** (answer carries citations), **routing** (intent / adverse-event flag correct).
+It reports up to five rates: **retrieval** (right section found), **answer** (expected facts present),
+**cited** (answer carries citations), **routing** (intent / adverse-event flag correct), and
+**figures** (every number in the answer appears in a retrieved passage or the question, so none was
+converted or calculated; for entries with `"expect_label_figures": true`).
 Check the expected facts in `golden.json` against the current labels before quoting the numbers:
 labels are revised often.
 
