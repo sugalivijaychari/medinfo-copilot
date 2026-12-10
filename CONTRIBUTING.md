@@ -17,7 +17,7 @@ One logical change per commit, with a message that says what changed and why.
 | `backend/app/assistant/` | Everything that talks to Claude: the prompts, intake triage, the cited answer. |
 | `backend/app/routing.py` | Compliance routing: which cases a triage result opens. Plain code, no model. |
 | `backend/app/pipeline.py` | One chat turn as a fixed sequence of steps. |
-| `backend/app/store/` | SQLite: labels and passages, the case queue, the audit trail. |
+| `backend/app/store/` | The tables (SQLite on a laptop, Aurora DSQL on AWS) and the label PDFs (a folder, or S3). Statements are written once, with `?` placeholders, for both. |
 | `backend/app/access/` | Who may use the product: the request, the emailed code, the owner's decision, the session. |
 | `backend/app/overview.py` | The counts on the Overview screen, worked out from audit entries and cases by plain functions. |
 | `backend/app/api/` | HTTP routes. They validate input, check access (`guards.py`) and call the modules above. The shapes they take and return are in `schemas/`; `reference.py` assembles the page at `/api/docs`. |

@@ -35,6 +35,7 @@ def read_health():
     """Open to anyone, so the landing page and a release script can tell that the API is up.
     It reports settings and counts only, never content.
     """
+    index.refresh()
     return {
         "status": "ok",
         "api_key_configured": config.api_key_configured(),

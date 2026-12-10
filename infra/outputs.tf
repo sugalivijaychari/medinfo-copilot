@@ -53,3 +53,30 @@ output "instance_id" {
 output "region" {
   value = var.region
 }
+
+output "api_origin" {
+  description = "What answers /api/* now: server, or function."
+  value       = var.api_origin
+}
+
+output "function_name" {
+  value = aws_lambda_function.api.function_name
+}
+
+output "function_role_arn" {
+  description = "The IAM role the function runs as. scripts/create_schema.py links the database role to it."
+  value       = aws_iam_role.function.arn
+}
+
+output "function_url" {
+  description = "The function's own address. It answers only requests signed by CloudFront or by an AWS identity allowed to call it."
+  value       = aws_lambda_function_url.api.function_url
+}
+
+output "dsql_endpoint" {
+  value = local.dsql_endpoint
+}
+
+output "label_bucket" {
+  value = aws_s3_bucket.labels.bucket
+}

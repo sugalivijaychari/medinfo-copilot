@@ -16,10 +16,10 @@ def add_entry(entry: dict[str, Any]) -> int:
     placeholders = ", ".join("?" * len(ENTRY_COLUMNS))
     with connect() as connection:
         cursor = connection.execute(
-            f"INSERT INTO audit (ts, {', '.join(ENTRY_COLUMNS)}) VALUES (?, {placeholders})",
+            f"INSERT INTO audit (ts, {', '.join(ENTRY_COLUMNS)}) VALUES (?, {placeholders}) RETURNING id",
             [timestamp(), *values],
         )
-        return int(cursor.lastrowid or 0)
+        return int(cursor.fetchone()[0])
 
 
 def list_entries(limit: int = 100, conversation_prefix: str = "") -> list[dict[str, Any]]:

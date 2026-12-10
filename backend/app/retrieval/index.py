@@ -2,7 +2,8 @@
 
 BM25 finds exact drug names, doses and lab values; embeddings find paraphrases ("kidney
 problems" for "renal impairment"). The two rankings are combined with Reciprocal Rank Fusion.
-The index is rebuilt in memory from SQLite whenever the library changes.
+The index is rebuilt in memory from the database whenever the library changes. On Lambda several
+copies of the API run at once, so each checks the library's version before it answers.
 """
 import threading
 from dataclasses import dataclass, field
@@ -38,6 +39,7 @@ class Snapshot:
     passages: list[Passage] = field(default_factory=list)
     lexical: BM25Okapi | None = None
     vectors: np.ndarray | None = None
+    version: tuple[int, str] | None = None  # the library's version when it was read
 
 
 def _top_ranks(scores: np.ndarray, allowed: np.ndarray, minimum: float) -> dict[int, int]:
@@ -91,12 +93,20 @@ class HybridIndex:
                           for passage, embedding in stored])
 
     def reload(self) -> None:
+        # The version is read first: a label stored meanwhile makes the next refresh read again.
+        version = documents.library_version()
         stored = documents.all_passages()
         passages = [passage for passage, _embedding in stored]
         lexical = BM25Okapi([tokenize(passage_for_indexing(p)) for p in passages]) if passages else None
-        snapshot = Snapshot(passages, lexical, self._vectors(stored))
+        snapshot = Snapshot(passages, lexical, self._vectors(stored), version)
         with self._lock:
             self._snapshot = snapshot
+
+    def refresh(self) -> None:
+        """Reload if the library changed since this copy of the API last read it, perhaps through
+        another copy. Costs one small query when nothing changed."""
+        if documents.library_version() != self._snapshot.version:
+            self.reload()
 
     def search(self, query: str, document_ids: list[str] | None = None, limit: int | None = None,
                major_section: str | None = None) -> list[RankedPassage]:

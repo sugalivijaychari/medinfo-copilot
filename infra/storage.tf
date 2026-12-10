@@ -40,6 +40,30 @@ resource "aws_s3_bucket_public_access_block" "site" {
   restrict_public_buckets = true
 }
 
+# An upload in parts that never finished still costs storage until it is cleared. This rule was
+# first added by hand in the console; the import below brings it under Terraform unchanged.
+resource "aws_s3_bucket_lifecycle_configuration" "site" {
+  bucket = aws_s3_bucket.site.id
+
+  rule {
+    id     = "abort-incomplete-multipart-uploads"
+    status = "Enabled"
+
+    filter {
+      prefix = ""
+    }
+
+    abort_incomplete_multipart_upload {
+      days_after_initiation = 7
+    }
+  }
+}
+
+import {
+  to = aws_s3_bucket_lifecycle_configuration.site
+  id = aws_s3_bucket.site.id
+}
+
 resource "aws_s3_bucket_policy" "site" {
   count  = var.use_cloudfront ? 1 : 0
   bucket = aws_s3_bucket.site.id

@@ -24,6 +24,13 @@ export interface DocumentInfo {
 }
 
 // How far the server has got with a label being added. `done` and `total` count passages while embedding.
+/** Where to send a label's file, from POST /api/documents/uploads. */
+export interface UploadTarget {
+  upload_id: string;
+  url: string;
+  fields: Record<string, string>;
+}
+
 export interface UploadStep {
   stage: "reading" | "embedding" | "indexing";
   done: number | null;

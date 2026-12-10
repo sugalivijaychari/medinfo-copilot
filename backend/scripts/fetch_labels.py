@@ -71,7 +71,7 @@ def add_to_library(paths: list[Path]) -> None:
         print(f"  {label['brand']} ({label['generic'] or '?'}): {label['pages']} pages, "
               f"{label['chunk_count']} passages, revised {label['revised'] or '?'} "
               f"in {time.time() - started:.0f}s{note}")
-    print("Done. Restart the API so it reads the new labels.")
+    print("Done. The API reads the new labels before its next answer.")
 
 
 def main() -> None:

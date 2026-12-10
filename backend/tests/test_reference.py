@@ -50,7 +50,8 @@ def test_anyone_can_read_the_reference_and_nothing_else_opens_without_access(sam
         if path in WORKS_WITHOUT_ACCESS:
             continue
         assert operation["security"] == NEEDS_THE_COOKIE, f"{method} {path} is not marked as guarded"
-        address = path.replace("{document_id}", "0" * 12).replace("{case_id}", "AE-20261206-0001")
+        address = (path.replace("{document_id}", "0" * 12).replace("{case_id}", "AE-20261206-0001")
+                   .replace("{upload_id}", "0" * 32))
         assert client.request(method, address).status_code == 401, f"{method} {path} answered a stranger"
 
 
