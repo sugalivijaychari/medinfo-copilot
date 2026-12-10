@@ -1,5 +1,4 @@
-# The API as an AWS Lambda function: the same container image the server runs, started only
-# when a request comes in. CloudFront reaches it through a function URL that nothing else may
+# The API as an AWS Lambda function: a container image, started only when a request comes in. CloudFront reaches it through a function URL that nothing else may
 # call. Its tables live in Aurora DSQL and its label PDFs in a private S3 bucket, because a
 # function keeps nothing on disk between requests. See docs/aws-deployment.md.
 
@@ -179,13 +178,6 @@ resource "aws_lambda_function_url" "api" {
   function_name      = aws_lambda_function.api.function_name
   authorization_type = "AWS_IAM"
   invoke_mode        = "RESPONSE_STREAM" # a reply streams; up to 200 MB instead of 6 MB
-
-  lifecycle {
-    precondition {
-      condition     = var.api_origin == "server" || var.use_cloudfront
-      error_message = "api_origin = \"function\" needs use_cloudfront = true: only CloudFront may call the function URL."
-    }
-  }
 }
 
 resource "aws_cloudfront_origin_access_control" "api" {
@@ -197,21 +189,19 @@ resource "aws_cloudfront_origin_access_control" "api" {
 
 # CloudFront needs both permissions to call a function URL, each for this distribution only.
 resource "aws_lambda_permission" "cloudfront_calls_the_url" {
-  count         = var.use_cloudfront ? 1 : 0
   statement_id  = "CloudFrontCallsTheFunctionUrl"
   action        = "lambda:InvokeFunctionUrl"
   function_name = aws_lambda_function.api.function_name
   principal     = "cloudfront.amazonaws.com"
-  source_arn    = aws_cloudfront_distribution.site[0].arn
+  source_arn    = aws_cloudfront_distribution.site.arn
 }
 
 resource "aws_lambda_permission" "cloudfront_invokes" {
-  count         = var.use_cloudfront ? 1 : 0
   statement_id  = "CloudFrontInvokesTheFunction"
   action        = "lambda:InvokeFunction"
   function_name = aws_lambda_function.api.function_name
   principal     = "cloudfront.amazonaws.com"
-  source_arn    = aws_cloudfront_distribution.site[0].arn
+  source_arn    = aws_cloudfront_distribution.site.arn
 }
 
 locals {

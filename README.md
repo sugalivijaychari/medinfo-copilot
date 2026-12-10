@@ -36,9 +36,8 @@ Prerequisites: Python 3.12, Node 20+.
 
 Open http://localhost:5173. The scripts are bash: on Windows run them in Git Bash.
 Labels can also be added with **Upload a label PDF** on the **Label library** screen. The
-server streams each step back (reading, embedding with a count of passages, indexing), so a
-long label shows its progress instead of waiting in silence; on the small server that takes
-a few minutes.
+API streams each step back (reading, embedding with a count of passages, indexing), so a
+long label shows its progress instead of waiting in silence.
 
 The assistant needs the API key. Without it, or when the model declines or fails, the chat
 shows an error that says why. Nothing stands in for a real answer.
@@ -88,8 +87,7 @@ Asking for access with the owner's address lets you in as soon as the code is en
 ## Deploying
 
 `docs/aws-deployment.md` walks through putting it on AWS with Terraform: CloudFront and S3 for
-the interface, the API on one EC2 server or as a Lambda function with Aurora DSQL, SES for
-email. `./deploy.sh` releases a change.
+the interface, the API as a Lambda function with Aurora DSQL, SES for email. `./deploy.sh` releases a change.
 
 ## How it works
 

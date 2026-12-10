@@ -7,31 +7,40 @@ AWS needs is described in `infra/` (Terraform), so one command creates it and on
 
 ```
 visitor ──HTTPS──► CloudFront ──┬── everything else ──► S3 bucket (the built interface)
-                                └── /api/* ───────────► EC2 server (the API in Docker)
-                                                           ├── reads its secrets from Parameter Store
-                                                           ├── sends email through SES
+                                └── /api/* ───────────► Lambda function URL (the API image)
+                                                           ├── tables in Aurora DSQL
+                                                           ├── label PDFs in a private S3 bucket
+                                                           ├── secrets from Parameter Store
+                                                           ├── email through SES
                                                            └── calls the Anthropic API
 ```
 
 | AWS service | What it does here |
 |---|---|
-| **CloudFront** | The one public address. Serves the interface, forwards `/api/*` to the server, provides HTTPS. |
-| **S3** | Holds the interface's built files. Private: only CloudFront can read it. |
-| **EC2** | One small server (`t3.small`) running the API container. Its disk holds the database and labels. |
-| **ECR** | Stores the API's Docker image. |
+| **CloudFront** | The one public address. Serves the interface, forwards `/api/*` to the function, provides HTTPS. |
+| **S3 (site bucket)** | Holds the interface's built files. Private: only CloudFront can read it. |
+| **Lambda** | Runs the API image when a request arrives, and nothing in between. The Lambda Web Adapter in the image passes each request to the web server inside it and streams the reply. |
+| **Function URL** | The function's own HTTPS address. Only requests signed by CloudFront get in (origin access control), so every request that sends a body also sends the body's SHA-256 in `x-amz-content-sha256`; the interface does this. |
+| **Aurora DSQL** | A serverless PostgreSQL-compatible database for the tables. The function signs in with its IAM role, so there is no password. |
+| **S3 (labels bucket)** | The label PDFs, and uploads on their way in. A request to Lambda carries at most 6 MB, so a browser posts a label file straight to the bucket with a form the API signs. |
+| **ECR** | Stores the API's image. |
 | **ACM** | The free HTTPS certificate for the address. |
 | **SES** | Sends the verification codes and the approval emails. |
 | **SSM Parameter Store** | Keeps the Anthropic key and the signing secret, encrypted. |
-| **SSM Session Manager** | How commands reach the server. There is no SSH key and no open SSH port. |
-| **IAM** | The server's role: pull its image, read its two secrets, send mail. Nothing else. |
+| **CloudWatch Logs** | The function's logs, kept 30 days. |
+| **IAM** | The function's role: write its logs, pull its image, read its two secrets, send mail, sign in to its database and keep label files. Nothing else. |
 
 **Region.** Everything lives in one region, set by `region` in `infra/variables.tf`. The
 default is Mumbai (`ap-south-1`). The one exception is the HTTPS certificate: CloudFront is a
 global service and only accepts certificates issued in `us-east-1`, so Terraform creates
 that single item there. Nothing has to be done by hand for it.
 
-Cost while it runs: roughly $15 to $20 a month, almost all of it the server. `terraform destroy`
-stops every charge.
+**Cost.** Lambda and Aurora DSQL charge only for what is used, and both have a monthly free
+tier: 1 million requests and 400,000 GB-seconds for Lambda, 100,000 DPUs and 1 GB of storage
+for DSQL. On 9 and 10 December 2026, the move to Lambda and a full test of the site used 881
+GB-seconds and 1,559 DPUs, well inside both. CloudFront's free tier covers this traffic too.
+What is left is cents a month, mostly the stored images (ECR charges $0.10 per GB-month in
+Mumbai). See "Stop paying" below to remove everything.
 
 ## Before you start
 
@@ -59,7 +68,7 @@ stops every charge.
    ```
 
 4. **A spending alarm.** In the AWS console open Billing → Budgets → Create budget → "Monthly
-   cost budget", for example $25 with an email alert. Do this before creating anything.
+   cost budget", for example $5 with an email alert. Do this before creating anything.
 
 ## Step 1: store the Anthropic key
 
@@ -82,8 +91,8 @@ MSYS_NO_PATHCONV=1 aws ssm describe-parameters --region ap-south-1 \
   --query "Parameters[].Name" --output text      # prints /medinfo/anthropic-api-key
 ```
 
-The region must be the one the server runs in, because the server reads the key from its
-own region.
+The region must be the one the function runs in, because the function reads the key from
+its own region.
 
 ## Step 2: say what to build
 
@@ -120,12 +129,17 @@ Click it.
 
 ## Step 4: create everything else
 
+The function is made from the API's image, so the image must be in the registry before the
+function can be created. Create the registry, put the image in it, then create the rest:
+
 ```sh
+terraform apply -target=aws_ecr_repository.api
+cd .. && ./deploy.sh api && cd infra   # builds the image and pushes it; no function yet
 terraform apply
 ```
 
-It waits at `aws_acm_certificate_validation` until the DNS record from step 3 is visible,
-usually a few minutes. The whole run takes about ten minutes, most of it CloudFront.
+The last apply waits at `aws_acm_certificate_validation` until the DNS record from step 3 is
+visible, usually a few minutes. Most of the rest of its time is CloudFront.
 
 ```sh
 terraform output dns_record_for_the_site
@@ -133,15 +147,31 @@ terraform output dns_record_for_the_site
 
 Add that last `CNAME` at the DNS host: it points the address at CloudFront.
 
-## Step 5: release the code
+## Step 5: release the code, create the tables and load the labels
 
 From the repository root:
 
 ```sh
-./deploy.sh            # builds the API image and the interface and puts both on AWS
-./deploy.sh labels     # downloads the public labels on the server and indexes them
-./deploy.sh logs       # the API's last lines, to see it start
+./deploy.sh            # the API image and the interface
+./deploy.sh schema     # the tables, and the database role the function signs in as (once)
+./deploy.sh labels     # downloads the public labels and indexes them into the database
+./deploy.sh logs       # the function's start-up, and any error
 ```
+
+`./deploy.sh labels` runs on this machine, signed in to AWS as you, and takes a few minutes
+because the embedding model runs here. Each copy of the function reads the new labels by
+itself.
+
+The function's URL only answers signed requests. This script signs them as you, which is a
+way to check the API before any visitor reaches it:
+
+```sh
+./run.sh call_function "$(terraform -chdir=infra output -raw function_url)" /api/health
+```
+
+`documents` in the reply counts the labels. Measured in December 2026: the first call to a new
+image took 41 to 48 seconds, later starts after a quiet spell took 5 to 7 seconds, and calls
+to a running copy took under a second. `./deploy.sh api` makes that first slow call itself.
 
 Open the address. The landing page should appear.
 
@@ -152,7 +182,7 @@ this point the owner sign-in works (codes go to `owner_email`), but a visitor's 
 not be delivered.
 
 The sandbox is per region, so first set the region selector at the top right of the console
-to the region the server runs in (Mumbai by default).
+to the region the function runs in (Mumbai by default).
 
 In the console open **Amazon SES → Account dashboard → Request production access**. Choose
 "Transactional", give the site address, and describe the use plainly: one-time verification
@@ -177,171 +207,31 @@ AccessDenied: Your account must be verified before you can add new CloudFront re
 
 Only AWS Support can lift that. Open a case in the Support Center under **Account and
 billing**, paste the error with its request id, and say what the distribution is for. It can
-take a day or more.
-
-The site does not have to wait. With one setting the server answers visitors itself:
-
-```
-visitor ──HTTPS──► EC2 server ──┬── Caddy: HTTPS certificate, the built interface
-                                └── /api/* ──► the API container
-```
-
-Caddy is a small web server that obtains and renews a free certificate from Let's Encrypt on
-its own. The interface is still released to the S3 bucket; the server copies it from there.
-
-1. Add this line to `infra/terraform.tfvars`:
-
-   ```
-   use_cloudfront = false
-   ```
-
-2. Apply. This replaces the server and opens ports 80 and 443 to it.
-
-   ```sh
-   terraform -chdir=infra apply
-   terraform -chdir=infra output dns_record_for_the_site
-   ```
-
-3. The record printed is now an `A` record with the server's fixed IP address. Add it at the
-   DNS host. The certificate is issued a minute or two after the record is visible.
-4. Release the code and the labels as in step 5 (`./deploy.sh`, then `./deploy.sh labels`).
-
-### Moving to CloudFront once AWS has verified the account
-
-Turning `use_cloudfront` back on by itself replaces the server, and the new server's disk
-starts empty: labels, access requests, chats and cases are gone, and the site is down while
-it happens. The move below avoids that. CloudFront is brought up beside the server that is
-already serving, tested, and only then given the traffic. The way back is one DNS record.
-
-1. In `infra/terraform.tfvars`, turn CloudFront on and keep the server serving:
-
-   ```
-   use_cloudfront     = true
-   server_serves_site = true
-   ```
-
-2. Apply. The plan must say **2 to add, 0 to change, 0 to destroy**: the distribution and
-   the bucket's permission. If it wants to replace `aws_instance.api`, stop and do not approve.
-
-   ```sh
-   terraform -chdir=infra apply
-   terraform -chdir=infra output dns_record_for_the_site
-   ```
-
-3. Test CloudFront before any visitor is sent to it. This connects to CloudFront but asks
-   for the site by its own name, which is exactly what a browser will do after the DNS change:
-
-   ```sh
-   curl --connect-to "::$(terraform -chdir=infra output -raw cloudfront_domain):443" \
-     https://medinfo.example.com/api/health
-   ```
-
-   The page, a sign-in and one streamed answer are worth checking the same way.
-
-4. At the DNS host, delete the `A` record for the site and add the `CNAME` printed in
-   step 2. Resolvers that still hold the old record keep reaching the server, which is still
-   serving, so nobody sees an error while the change spreads.
-
-5. To go back at any point: delete the `CNAME` and add the `A` record again.
-
-While both are on, `./deploy.sh` refreshes both: it clears CloudFront's copy of the page and
-has the server fetch the new one.
-
-**Tidying up afterwards** is optional and does replace the server: remove
-`server_serves_site` from `terraform.tfvars` and apply. The server then stops answering
-visitors itself and ports 80 and 443 close, leaving CloudFront as the only way in. Its disk
-starts empty, so run `./deploy.sh` and `./deploy.sh labels` afterwards, and do it when
-nobody is using the site.
-
-## Moving the API from the server to Lambda
-
-The server runs all month for a few hundred requests a day. As a Lambda function the API
-starts only when a request comes in, and at this traffic it fits in the free tiers: about
-$0.20 a month instead of about $22 (Mumbai prices). `infra/function.tf` builds it next to the
-server, and the variable `api_origin` says which of the two CloudFront sends `/api/*` to.
-
-```
-visitor ──HTTPS──► CloudFront ──┬── everything else ──► S3 bucket (the built interface)
-                                └── /api/* ───────────► Lambda function URL (the same image)
-                                                           ├── tables in Aurora DSQL
-                                                           ├── label PDFs in a private S3 bucket
-                                                           └── secrets, SES and Anthropic as before
-```
-
-| New piece | What it does here |
-|---|---|
-| **Lambda** | Runs the API image when a request arrives. The Lambda Web Adapter in the image passes each request to the same web server, and streams the reply. |
-| **Function URL** | The function's own HTTPS address. Only requests signed by CloudFront get in (origin access control), so every request that sends a body also sends the body's SHA-256 in `x-amz-content-sha256`; the interface does this. |
-| **Aurora DSQL** | A serverless PostgreSQL-compatible database for the tables. The function signs in with its IAM role, so there is no password. Free up to 100,000 DPUs and 1 GB a month. |
-| **S3 labels bucket** | The label PDFs, and uploads on their way in. A request to Lambda carries at most 6 MB, so a browser posts a label file straight to the bucket with a form the API signs. |
-| **CloudWatch Logs** | The function's logs, kept 30 days. |
-
-The server keeps running and serving until the switch below, and switching back is one
-variable. The two do not share data: the function starts with an empty database, and labels
-are indexed into it again from the public PDFs.
-
-1. **Release the code first, both parts.** The function is created from the image, and the
-   server restarts on it too, so the interface must change with it: the new API takes label
-   files in three steps, which the old interface does not know.
-
-   ```sh
-   ./deploy.sh
-   ```
-
-2. **Create the new pieces.** The plan must say **1 to import, 13 to add, 0 to change, 0 to
-   destroy**. The import records the site bucket's lifecycle rule, which was first added by
-   hand; the first apply of this change imports it, and later plans no longer list it. If the
-   plan wants to change the distribution or the server, stop and do not approve.
-
-   ```sh
-   terraform -chdir=infra apply
-   ```
-
-3. **Create the tables** and the database role the function signs in as, then **index the
-   labels** into them. Both run on this machine, signed in to AWS as you; the labels take a
-   few minutes because the embedding model runs here.
-
-   ```sh
-   ./deploy.sh schema
-   ./deploy.sh function-labels
-   ```
-
-4. **Check the function before any visitor reaches it.** Its URL only answers signed
-   requests; this script signs them as you:
-
-   ```sh
-   url=$(terraform -chdir=infra output -raw function_url)
-   ./run.sh call_function "$url" /api/health      # "documents" should count the labels
-   ./deploy.sh function-logs                      # the start-up, and any error
-   ```
-
-   The first call after a quiet spell starts a fresh copy of the function. On the first run
-   this took 6 to 7 seconds, against about 1 second for the calls after it. The very first
-   call to a new function took 48 seconds.
-
-5. **Switch.** Add `api_origin = "function"` to `infra/terraform.tfvars` and apply. The plan
-   must say **0 to add, 1 to change, 0 to destroy**: the distribution, whose `/api/*` now goes
-   to the function. CloudFront takes a few minutes to spread the change. Then sign in, ask a
-   question, open a cited page and add a label on the site itself.
-
-6. **To go back,** set `api_origin = "server"` and apply. Nothing else changes.
-
-7. **Once it has run well for a while,** the server, its address and its disk can be removed
-   in a separate change. Until then `./deploy.sh api` updates both. It also calls the function
-   once, so the slow first start of a new image happens before any visitor arrives.
+take a day or more. Until then the site cannot be reached: the function URL answers only
+CloudFront.
 
 ## Day to day
 
 | To do this | Run |
 |---|---|
 | Release a code change | `./deploy.sh` (or `./deploy.sh api` / `./deploy.sh site`) |
-| See what the API is doing | `./deploy.sh logs` on the server, `./deploy.sh function-logs` on Lambda |
-| Refresh the labels | `./deploy.sh labels`, or `./deploy.sh labels sprycel hydrea` for some of them. On Lambda: `./deploy.sh function-labels` |
-| Open a shell on the server | `aws ssm start-session --target "$(terraform -chdir=infra output -raw instance_id)"` |
-| Stop paying | `terraform -chdir=infra destroy` |
+| See what the API is doing | `./deploy.sh logs`: the function's logs from the last half hour |
+| Refresh the labels | `./deploy.sh labels`, or `./deploy.sh labels sprycel hydrea` for some of them |
+| Call the API directly | `./run.sh call_function "$(terraform -chdir=infra output -raw function_url)" /api/health` |
+| Stop paying | See below |
 
 Signing in as the owner: use the access form with `owner_email`. The code arrives by email
 and you are let in at once, with no question limit and with the right to remove labels.
+
+**Stop paying.** Two things guard the data against a stray `terraform destroy`: the
+database's deletion protection, and a labels bucket that must be empty before it can be
+deleted. To remove everything on purpose, and the data with it:
+
+1. Set `deletion_protection_enabled = false` in `infra/function.tf` and run
+   `terraform -chdir=infra apply`.
+2. Empty the labels bucket:
+   `aws s3 rm "s3://$(terraform -chdir=infra output -raw label_bucket)" --recursive`
+3. Run `terraform -chdir=infra destroy`.
 
 ## If something is wrong
 
@@ -349,16 +239,25 @@ and you are let in at once, with no question limit and with the right to remove 
 |---|---|
 | "Your account must be verified before you can add new CloudFront resources" | A new account. See "If AWS has not verified the account for CloudFront" above. |
 | `terraform apply` waits a long time at certificate validation | The certificate's `CNAME` is missing or has the domain twice in its name. |
-| The page loads but the form says the service is not reachable | The API is not up yet. `./deploy.sh logs` shows why. The first start pulls the image and takes a minute. |
+| `terraform apply` cannot create the function because the image is missing | The image was not pushed yet. Run `./deploy.sh api` as in step 4, then apply again. |
+| The page loads but the form says the service is not reachable | The API is not answering. `./deploy.sh logs` shows why. The first call to a new image takes up to about 45 seconds. |
 | "Email address is not verified" in the logs | SES is still in the sandbox and the recipient is not verified (step 6). |
-| A blank white page after `./deploy.sh site` | The page being served names files from an older build. `./deploy.sh site` now ends by comparing the live page with the one just built and fails if they differ; run it again and read what it prints. |
+| A blank white page after `./deploy.sh site` | The page being served names files from an older build. `./deploy.sh site` ends by comparing the live page with the one just built and fails if they differ; run it again and read what it prints. |
 | An approved visitor is asked to sign in again | They opened the site in a different browser than the one they asked from. The access lives in a cookie. |
-| An answer stops mid-way | The API restarted while it was answering, as it does during `./deploy.sh api` and `./deploy.sh labels`, or the network dropped. Ask again. A model that thinks for a long time is not the cause: while it does, the API sends a comment line well within CloudFront's 60-second limit for a silent connection. |
-| On Lambda, every POST answers 403 with a signature error | The request did not carry `x-amz-content-sha256`, or carried the hash of another body. The interface adds it in `frontend/src/send.ts`; anything else that posts must too. |
-| `./deploy.sh function-labels` stops with an error from the database about too many rows | Aurora DSQL changes at most 3,000 rows in one transaction, and a label is stored in one. The largest label today has 378 passages. |
+| An answer stops mid-way | The connection dropped. Ask again. A model that thinks for a long time is not the cause: while it does, the API sends a comment line well within CloudFront's 60-second limit for a silent connection. |
+| Every POST answers 403 with a signature error | The request did not carry `x-amz-content-sha256`, or carried the hash of another body. The interface adds it in `frontend/src/send.ts`; anything else that posts must too. |
+| `./deploy.sh labels` stops with an error from the database about too many rows | Aurora DSQL changes at most 3,000 rows in one transaction, and a label is stored in one. The largest label today has 378 passages. |
+
+## Before Lambda
+
+Until December 2026 the API ran on one EC2 server (`t3.small`), with its database and labels
+on the server's disk. It cost about $0.72 a day and ran all month for a few hundred requests a
+day. The move to Lambda and Aurora DSQL came first, with CloudFront able to send `/api/*` to
+either; once the function had been checked on the live site, the server was removed. Git
+history has the server's set-up and the steps of the move.
 
 ## What I would add for real use
 
-A load balancer and a second server in another zone, a managed database instead of a file on
-one disk, automatic backups, a web application firewall in front of the form, and a
-deployment pipeline that runs from GitHub instead of a laptop.
+Alarms on the function's errors and on the database's DPUs, scheduled backups of the
+database, a web application firewall in front of the form, and a deployment pipeline that
+runs from GitHub instead of a laptop.

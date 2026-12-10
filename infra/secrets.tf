@@ -1,4 +1,4 @@
-# Secrets live in SSM Parameter Store, encrypted. The server reads them when it starts.
+# Secrets live in SSM Parameter Store, encrypted. The function reads them when it starts.
 
 # Signs the approve and decline links and hashes codes and session tokens.
 resource "random_password" "secret_key" {
@@ -13,7 +13,7 @@ resource "aws_ssm_parameter" "secret_key" {
 }
 
 # The Anthropic key is put there by hand (see docs/aws-deployment.md); this only looks it up
-# so the server is allowed to read exactly that parameter.
+# so the function is allowed to read exactly that parameter.
 data "aws_ssm_parameter" "anthropic_key" {
   name            = var.anthropic_key_parameter
   with_decryption = false
