@@ -91,7 +91,7 @@ export function IngestionSlide() {
         <Node at={[940, 46]} size={[194, 98]} tone="store" icon="search" title="Keyword index" sub="exact words: BM25" />
         <Node at={[940, 164]} size={[194, 98]} tone="store" icon="database" title="Vector index" sub="384 numbers per passage" />
         <div className={NOTE} style={{ left: 934, top: 280, width: 206 }}>
-          the embedding model runs on the server's own CPU
+          the embedding model runs in our own code, with no outside service
         </div>
       </Canvas>
     </Slide>

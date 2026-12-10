@@ -35,7 +35,7 @@ export const NOTES = {
   ingestion: [
     "Before any question can be answered, each label PDF is prepared once. The PDF reader returns every block of text with its page and its rectangle on that page.",
     "The parser recognises the 17 fixed headings and cuts passages of about 1,200 characters that never cross a section boundary, so a passage is always about one topic.",
-    "Each passage keeps its spans: which characters came from which rectangle on which page. It is then indexed twice, once for exact words and once for meaning. The embedding model that produces the 384 numbers runs on the server itself.",
+    "Each passage keeps its spans: which characters came from which rectangle on which page. It is then indexed twice, once for exact words and once for meaning. The embedding model that produces the 384 numbers runs in our own code, with no outside service.",
   ],
   triage: [
     "Step 1 asks the model to fill in a fixed form, and the reply is validated against a schema. The prompt contains section 1 of every loaded label, which is how the model can tell that a use is not approved.",
@@ -58,9 +58,9 @@ export const NOTES = {
     "Access lasts 24 hours and 30 questions and is checked on the server for every route. A visitor's id leads every conversation id, which keeps one visitor's chats and cases out of another's view.",
   ],
   aws: [
-    "CloudFront is the one public address. It serves the built interface from a private S3 bucket and passes anything under /api to the server. The server is one small EC2 machine running the API in a container.",
-    "The server reaches four services: it pulls its image from ECR, reads its two secrets from Parameter Store, sends email through SES, and calls the model. Its role allows exactly that and nothing else. There is no SSH port; commands arrive through Session Manager.",
-    "Everything is defined in Terraform. A new AWS account is refused CloudFront until it is verified, so the site first ran with the server answering visitors directly, and CloudFront was later brought up beside it and given the traffic by changing one DNS record.",
+    "CloudFront is the one public address. It serves the built interface from a private S3 bucket and passes anything under /api to a Lambda function, through a function URL that answers only requests CloudFront has signed.",
+    "The function runs the API's container image only when a request arrives. Its tables are in Aurora DSQL, a serverless PostgreSQL-compatible database it signs in to with its IAM role, so there is no password. It keeps label PDFs in a second private bucket, pulls its image from ECR, reads two secrets from Parameter Store, sends email through SES and calls the model. Its role allows exactly that.",
+    "Everything is defined in Terraform. Until December 2026 the API ran on one small EC2 server. The function was built beside it, checked on the live site, then given /api with one setting, and the server was removed. It had cost about $0.72 a day; at this traffic the function and the database stay within their free tiers.",
   ],
   quality: [
     "The rule for this project is that nothing may stand in for a real result. A missing key, a model refusal or a model that fails to load ends the turn with an error that says why.",
@@ -74,7 +74,7 @@ export const NOTES = {
   ],
   closing: [
     "The quickest way to understand it is to use it: request access, ask a dosing question and click a chip, ask about an unapproved use, then describe a side effect and open the Review queue.",
-    "The limits are real. Tables are read as running text. The evaluation set is small. One server with a file database has no failover. Submitting a case to Drug Safety is simulated.",
+    "The limits are real. Tables are read as running text. The evaluation set is small. The database has no backup schedule yet. Submitting a case to Drug Safety is simulated.",
     "Real use would need a connection to a safety database, single sign-on, formal validation, and an evaluation set of hundreds of questions reviewed by clinicians.",
   ],
 };
