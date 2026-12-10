@@ -29,7 +29,7 @@ export function ArchitectureSlide() {
         <Node at={[356, 44]} size={[428, 66]} tone="code" icon="lock" title="Access check" sub="session cookie and question limit, on every route" />
         <Node at={[356, 146]} size={[428, 104]} tone="code" icon="code" title="The five-step pipeline" sub="screen → route → retrieve → answer → record" />
         <Node at={[356, 290]} size={[204, 124]} tone="store" icon="search" title="Search index" sub={`in memory: keyword index and ${LIBRARY.passages} vectors`} />
-        <Node at={[580, 290]} size={[204, 124]} tone="store" icon="database" title="SQLite file" sub="labels, passages, cases, audit trail, access" />
+        <Node at={[580, 290]} size={[204, 124]} tone="store" icon="database" title="Database" sub="labels, passages, cases, audit trail, access: SQLite locally, Aurora DSQL on AWS" />
 
         <Tag at={[858, 163]}>prompts</Tag>
         <Tag at={[858, 236]}>cited text</Tag>

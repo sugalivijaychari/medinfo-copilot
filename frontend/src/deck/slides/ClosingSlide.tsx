@@ -15,7 +15,7 @@ const TO_TRY = [
 const LIMITS = [
   ["Tables", "are read as running text, so an answer that depends on one table cell is the weakest kind."],
   ["Evaluation", `is ${QUALITY.goldenQuestions} questions. Real use needs hundreds, reviewed by clinicians.`],
-  ["Availability", "is one server and one database file: no failover and no backups."],
+  ["Availability", "spans several zones on Lambda and Aurora DSQL, but no backup schedule is set up yet."],
   ["Drug Safety", "submission is simulated. Real use needs a safety database, sign-on and formal validation."],
 ];
 
